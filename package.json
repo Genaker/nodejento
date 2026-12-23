@@ -16,7 +16,7 @@
     "orm"
   ],
   "author": "Yehor Shytikov",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/Genaker/nodejento/issues"
   },
