@@ -511,6 +511,56 @@ what `import_products.js`, `server.js`, and the test suite all use.
 cp .env.example .env   # then edit DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD
 ```
 
+## Postgres / PostGento
+
+NodeJento also works with a Magento database on Postgres, as made by the
+PostGento project. MySQL and MariaDB stay the default. Install the driver:
+
+```
+npm install pg            # Node.js 14: npm install pg@8.15
+```
+
+and choose the database in `.env`:
+
+```
+DB_DRIVER=postgres        # mysql is the default
+DB_HOST=127.0.0.1
+DB_PORT=5432
+```
+
+The models, `app.js`, `server.js` and `import_products.js` then work as they
+are. In your own service, take the connection from `config/db.js` instead of
+`new Sequelize(...)`: it also sets up dates, booleans and numbers so that both
+databases give the same JSON. With the settings of a Magento installation, where
+`'engine' => 'postgresql'` in `app/etc/env.php` selects Postgres:
+
+```
+const magentoConfig = require('./config.js');
+const { createSequelize } = require('./config/db');
+const initModels = require('./Models/init-models');
+
+magentoConfig.BP = '/var/www/html/magento/';
+magentoConfig.getConnectionSettings().then(async (settings) => {
+  const models = initModels(createSequelize(settings));
+  console.log(await models.CatalogProductEntity.findOne({ where: { sku: '24-MB01' }, raw: true }));
+});
+```
+
+What is different on Postgres:
+
+- `=` and `Op.like` tell upper from lower case, except in the columns that
+  PostGento makes case-insensitive (SKU, email, request path and similar). Use
+  `Op.iLike` for the others.
+- `upsert()` needs the unique key: `{ conflictFields: ['entity_id', 'attribute_id', 'store_id'] }`,
+  and `bulkCreate()` with `updateOnDuplicate` needs the same list as `conflictAttributes`.
+- A value that does not fit the column is an error: `1.5` in an integer
+  attribute stops the import, MySQL rounds it.
+- An id that you set yourself does not move the sequence of the table.
+- Empty values (`NULL`) come last in an ascending order, on MySQL first.
+- Raw SQL has to be written for Postgres: no backticks, no `IFNULL`, a strict `GROUP BY`.
+- Not supported: creating tables from the models with `sync()`. The Knex, Lambda,
+  Fastify and Next.js examples above were not tried on Postgres.
+
 ## Magmi-Style Bulk Import
 
 `import_products.js` is a Magmi-style batched CSV importer, matching the
@@ -613,6 +663,16 @@ EAV batching (including a live query-count regression test), the importer
 (create + re-import-updates-in-place + missing-file), and two direct
 regression tests for real bugs found in `app.js` (below). Tests that need
 the database skip cleanly (rather than failing) when it isn't reachable.
+
+`tests/databases.test.js` reads the same store from MySQL and Postgres and
+compares all products, categories, stock, prices and orders, and runs
+`findOne()` on all 346 models. It is skipped unless both databases are set:
+
+```
+MYSQL_DB_PORT=3306 MYSQL_DB_NAME=magento POSTGRES_DB_PORT=5432 POSTGRES_DB_NAME=magento npm test
+```
+
+`COMPARE_WRITES=1` adds the tests that write to both databases (import, models).
 
 ## Bugs Found and Fixed
 
