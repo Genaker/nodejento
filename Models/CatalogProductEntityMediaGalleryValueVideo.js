@@ -4,6 +4,7 @@ module.exports = function(sequelize, DataTypes) {
     value_id: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
+      primaryKey: true,
       comment: "Media Entity ID",
       references: {
         model: 'catalog_product_entity_media_gallery',
@@ -13,6 +14,7 @@ module.exports = function(sequelize, DataTypes) {
     store_id: {
       type: DataTypes.SMALLINT.UNSIGNED,
       allowNull: false,
+      primaryKey: true,
       defaultValue: 0,
       comment: "Store ID",
       references: {

@@ -1097,10 +1097,10 @@ function initModels(sequelize) {
   LayoutUpdate.hasMany(LayoutLink, { as: "LayoutLinks", foreignKey: "layout_update_id"});
   WidgetInstancePageLayout.belongsTo(LayoutUpdate, { as: "LayoutUpdate", foreignKey: "layout_update_id"});
   LayoutUpdate.hasMany(WidgetInstancePageLayout, { as: "WidgetInstancePageLayouts", foreignKey: "layout_update_id"});
-  MagentoAcknowledgedBulk.belongsTo(MagentoBulk, { as: "BulkUu", foreignKey: "bulk_uuid"});
-  MagentoBulk.hasOne(MagentoAcknowledgedBulk, { as: "MagentoAcknowledgedBulk", foreignKey: "bulk_uuid"});
-  MagentoOperation.belongsTo(MagentoBulk, { as: "BulkUu", foreignKey: "bulk_uuid"});
-  MagentoBulk.hasMany(MagentoOperation, { as: "MagentoOperations", foreignKey: "bulk_uuid"});
+  MagentoAcknowledgedBulk.belongsTo(MagentoBulk, { as: "BulkUu", foreignKey: "bulk_uuid", targetKey: "uuid"});
+  MagentoBulk.hasOne(MagentoAcknowledgedBulk, { as: "MagentoAcknowledgedBulk", foreignKey: "bulk_uuid", sourceKey: "uuid"});
+  MagentoOperation.belongsTo(MagentoBulk, { as: "BulkUu", foreignKey: "bulk_uuid", targetKey: "uuid"});
+  MagentoBulk.hasMany(MagentoOperation, { as: "MagentoOperations", foreignKey: "bulk_uuid", sourceKey: "uuid"});
   MediaGalleryAssetKeyword.belongsTo(MediaGalleryAsset, { as: "Asset", foreignKey: "asset_id"});
   MediaGalleryAsset.hasMany(MediaGalleryAssetKeyword, { as: "MediaGalleryAssetKeywords", foreignKey: "asset_id"});
   MediaGalleryAssetKeyword.belongsTo(MediaGalleryKeyword, { as: "Keyword", foreignKey: "keyword_id"});

@@ -4,6 +4,7 @@ module.exports = function(sequelize, DataTypes) {
     customer_id: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
+      primaryKey: true,
       comment: "Customer ID",
       references: {
         model: 'customer_entity',

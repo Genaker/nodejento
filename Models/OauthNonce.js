@@ -4,6 +4,7 @@ module.exports = function(sequelize, DataTypes) {
     nonce: {
       type: DataTypes.STRING(32),
       allowNull: false,
+      primaryKey: true,
       comment: "Nonce String"
     },
     timestamp: {
@@ -14,6 +15,7 @@ module.exports = function(sequelize, DataTypes) {
     consumer_id: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
+      primaryKey: true,
       comment: "Consumer ID",
       references: {
         model: 'oauth_consumer',

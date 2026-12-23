@@ -4,6 +4,7 @@ module.exports = function(sequelize, DataTypes) {
     page_id: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
+      primaryKey: true,
       defaultValue: 0,
       comment: "Page ID",
       references: {
@@ -14,6 +15,7 @@ module.exports = function(sequelize, DataTypes) {
     layout_update_id: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
+      primaryKey: true,
       defaultValue: 0,
       comment: "Layout Update ID",
       references: {

@@ -1,6 +1,6 @@
 const Sequelize = require('sequelize');
 module.exports = function(sequelize, DataTypes) {
-  return sequelize.define('QueuePoisonPill', {
+  const QueuePoisonPill = sequelize.define('QueuePoisonPill', {
     version: {
       type: DataTypes.STRING(255),
       allowNull: false,
@@ -11,4 +11,7 @@ module.exports = function(sequelize, DataTypes) {
     tableName: 'queue_poison_pill',
     timestamps: false
   });
+  // The table has no primary key; Sequelize would select an "id" column.
+  QueuePoisonPill.removeAttribute('id');
+  return QueuePoisonPill;
 };

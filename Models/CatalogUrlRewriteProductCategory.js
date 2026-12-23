@@ -4,6 +4,7 @@ module.exports = function(sequelize, DataTypes) {
     url_rewrite_id: {
       type: DataTypes.INTEGER.UNSIGNED,
       allowNull: false,
+      primaryKey: true,
       comment: "url_rewrite_id",
       references: {
         model: 'url_rewrite',
