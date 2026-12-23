@@ -8,7 +8,9 @@ Delivering great shopping experiences with Magento can be tricky, involving many
 
 NodeJento is written in a highly scalable event-driven NodeJS/JavaScript. JavaScript is one of the most popular programming languages and nearly every developer is familiar with it.
 
-This repo uses the Sequelize library to connect to the Magento 2 database directly without invocation of the Magento 2 PHP framework, so we won’t have to write any MYSQL queries.
+This repo uses the Sequelize library to connect to the Magento 2 database directly without invocation of the Magento 2 PHP framework, so we won’t have to write any SQL queries.
+
+**Works with MySQL, MariaDB and [Postgres](#postgres--postgento).**
 
 ![Laragento](https://raw.githubusercontent.com/Genaker/nodegento/main/nodegento-logo.png)
 
@@ -514,7 +516,27 @@ cp .env.example .env   # then edit DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD
 ## Postgres / PostGento
 
 NodeJento also works with a Magento database on Postgres, as made by the
-PostGento project. MySQL and MariaDB stay the default. Install the driver:
+PostGento project. MySQL and MariaDB stay the default.
+
+### Start Postgres
+
+Any Postgres 16 or newer will do. To start one in Docker:
+
+```bash
+docker run -d --name magento-postgres \
+  -e POSTGRES_USER=magento -e POSTGRES_PASSWORD=magento -e POSTGRES_DB=magento \
+  -p 127.0.0.1:5432:5432 -v magento-postgres:/var/lib/postgresql postgres:18-alpine
+
+docker exec magento-postgres pg_isready -U magento   # "accepting connections"
+```
+
+The database is empty now. Magento creates its tables there when you install it with
+[PostGento](https://github.com/Genaker/postgento), the module that runs Magento on Postgres. If you already have such
+a store, skip this step and use its address.
+
+### Connect NodeJento
+
+Install the driver:
 
 ```
 npm install pg            # Node.js 14: npm install pg@8.15
@@ -526,6 +548,13 @@ and choose the database in `.env`:
 DB_DRIVER=postgres        # mysql is the default
 DB_HOST=127.0.0.1
 DB_PORT=5432
+DB_NAME=magento
+DB_USER=magento
+DB_PASSWORD=magento
+```
+
+```
+node server.js            # http://localhost:3000, needs Node.js 18 or newer
 ```
 
 The models, `app.js`, `server.js` and `import_products.js` then work as they
@@ -546,7 +575,7 @@ magentoConfig.getConnectionSettings().then(async (settings) => {
 });
 ```
 
-What is different on Postgres:
+### What is different on Postgres
 
 - `=` and `Op.like` tell upper from lower case, except in the columns that
   PostGento makes case-insensitive (SKU, email, request path and similar). Use
