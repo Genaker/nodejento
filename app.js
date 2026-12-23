@@ -65,6 +65,10 @@ app.get('/nodejento', async (req, res) => {
   console.time('ORM-' + reqId);
   const Product = await CatalogProductEntity.findAll({
     where: { sku: ['24-MB01', '24-MB04', '24-WG084', '24-WG085'] },
+    order: [
+      ['entity_id', 'ASC'],
+      [models.CatalogProductEntityMediaGallery, 'value_id', 'ASC'],
+    ],
     include: [
       {
         model: models.CatalogProductEntityVarchar,
@@ -123,6 +127,7 @@ app.get('/nodejento', async (req, res) => {
         as: 'CatalogProductEntityTierPrices',
         required: false,
         separate: true,
+        order: [['value_id', 'ASC']],
       },
     ],
   });

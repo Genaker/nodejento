@@ -25,6 +25,7 @@ app.get('/', async (req, res, next) => {
     const categories = await models.CatalogCategoryEntity.findAll({
       where: { level: 2 },
       attributes: ['entity_id'],
+      order: [['entity_id', 'ASC']],
       raw: true,
     });
     const categoryIds = categories.map((c) => c.entity_id);
@@ -55,7 +56,9 @@ app.get('/category/:id', async (req, res, next) => {
     const links = await models.CatalogCategoryProduct.findAll({
       where: { category_id: categoryId },
       attributes: ['product_id'],
-      order: [['position', 'ASC']],
+      // Most products share a position: without the second column the pages
+      // could overlap, and Postgres would show another order than MySQL.
+      order: [['position', 'ASC'], ['product_id', 'ASC']],
       limit: PAGE_SIZE,
       offset: (page - 1) * PAGE_SIZE,
       raw: true,
@@ -102,6 +105,7 @@ app.get('/product/:id', async (req, res, next) => {
     const links = await models.CatalogCategoryProduct.findAll({
       where: { product_id: entityId },
       attributes: ['category_id'],
+      order: [['entity_id', 'ASC']],
       raw: true,
     });
     if (links.length) {
