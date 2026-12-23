@@ -3,8 +3,9 @@
 // other implementation in this project family (Go, Rust, Laravel, PyGento):
 // resolve existing SKUs in one batch, bulk-insert new entities relying on
 // InnoDB's consecutive-auto-increment-lock guarantee for a single multi-row
-// INSERT, then batch-upsert each EAV value table via one
-// INSERT ... ON DUPLICATE KEY UPDATE statement per chunk.
+// INSERT (on Postgres: RETURNING), then batch-upsert each EAV value table via
+// one INSERT ... ON DUPLICATE KEY UPDATE statement per chunk (on Postgres:
+// ON CONFLICT ... DO UPDATE).
 const fs = require('fs');
 const path = require('path');
 const { parse } = require('csv-parse/sync');
@@ -72,6 +73,7 @@ async function lookupExistingSkus(models, skus) {
 async function insertNewProducts(sequelize, rows, attributeSet) {
   if (!rows.length) return {};
   const skuToId = {};
+  const isPostgres = sequelize.getDialect() === 'postgres';
   for (const part of chunk(rows, 500)) {
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
     const placeholders = part.map(() => '(?, ?, ?, ?, ?, ?)').join(', ');
@@ -79,12 +81,20 @@ async function insertNewProducts(sequelize, rows, attributeSet) {
     part.forEach((r) => {
       values.push(r.sku, attributeSet, 'simple', now, now, 0);
     });
-    await sequelize.query(
-      `INSERT INTO catalog_product_entity
+    const insert = `INSERT INTO catalog_product_entity
          (sku, attribute_set_id, type_id, created_at, updated_at, has_options)
-       VALUES ${placeholders}`,
-      { replacements: values, type: QueryTypes.INSERT }
-    );
+       VALUES ${placeholders}`;
+    if (isPostgres) {
+      const inserted = await sequelize.query(`${insert} RETURNING entity_id, sku`, {
+        replacements: values,
+        type: QueryTypes.SELECT,
+      });
+      inserted.forEach((r) => {
+        skuToId[r.sku] = r.entity_id;
+      });
+      continue;
+    }
+    await sequelize.query(insert, { replacements: values, type: QueryTypes.INSERT });
     const [[{ id: lastId }]] = await sequelize.query('SELECT LAST_INSERT_ID() AS id', {
       raw: true,
     });
@@ -98,8 +108,19 @@ async function insertNewProducts(sequelize, rows, attributeSet) {
   return skuToId;
 }
 
-async function upsertEavTable(sequelize, models, modelName, rows, batchSize) {
-  if (!rows.length) return;
+// A SKU that is twice in the file gives the same value row twice. The last one
+// wins on MySQL; Postgres rejects an upsert that has the same key twice.
+function lastValues(rows) {
+  const byKey = new Map();
+  rows.forEach((r) => {
+    byKey.set(`${r.entity_id}-${r.attribute_id}-${r.store_id}`, r);
+  });
+  return [...byKey.values()];
+}
+
+async function upsertEavTable(sequelize, models, modelName, allRows, batchSize) {
+  if (!allRows.length) return;
+  const rows = lastValues(allRows);
   const model = models[modelName];
   for (const part of chunk(rows, batchSize)) {
     await sequelize.transaction(async (t) => {
@@ -111,6 +132,8 @@ async function upsertEavTable(sequelize, models, modelName, rows, batchSize) {
         // auto-generates it either way) but a wider statement for nothing.
         fields: ['entity_id', 'attribute_id', 'store_id', 'value'],
         updateOnDuplicate: ['value'],
+        // The unique key for ON CONFLICT on Postgres; MySQL needs no name.
+        conflictAttributes: ['entity_id', 'attribute_id', 'store_id'],
         transaction: t,
       });
     });
