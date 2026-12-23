@@ -32,4 +32,19 @@ async function getDBConfig(){
     return JSON.parse(await getMagentoConfig(this)).db.connection.default;
 }
 
-module.exports = {BP, getDBConfig, getMagentoConfig, getBasePath}
+// The same settings in the form that createSequelize() of config/db.js takes.
+// PostGento is recognised by 'engine' => 'postgresql'; the port can be a part of the host ("db:5432").
+async function getConnectionSettings(){
+    const config = await getDBConfig.call(this);
+    const [, host, port] = /^([^:\/]+):(\d+)$/.exec(config.host) || [null, config.host, config.port];
+    return {
+        driver: config.engine === 'postgresql' ? 'postgres' : 'mysql',
+        host,
+        port,
+        database: config.dbname,
+        user: config.username,
+        password: config.password
+    };
+}
+
+module.exports = {BP, getDBConfig, getConnectionSettings, getMagentoConfig, getBasePath}

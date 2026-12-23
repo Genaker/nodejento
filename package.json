@@ -27,6 +27,17 @@
     "ejs": "^6.0.1",
     "express": "^5.2.1",
     "mysql2": "^2.2.5",
-    "sequelize": "^6.6.5"
+    "sequelize": "^6.37.8"
+  },
+  "peerDependencies": {
+    "pg": "^8.7.1"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "pg": "~8.15.6"
   }
 }

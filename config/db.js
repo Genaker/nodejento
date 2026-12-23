@@ -1,25 +1,54 @@
 require('dotenv').config();
 const { Sequelize, DataTypes } = require('sequelize');
+const { preparePostgres } = require('./postgres');
 
 let sequelizeInstance = null;
 let modelsInstance = null;
 const liteModelsCache = {};
 
+const DIALECTS = {
+  mysql: 'mysql',
+  mariadb: 'mysql',
+  postgres: 'postgres',
+  postgresql: 'postgres',
+  pgsql: 'postgres',
+};
+const DEFAULT_PORTS = { mysql: 3306, postgres: 5432 };
+
+function getDialect(driver) {
+  const dialect = DIALECTS[String(driver || 'mysql').toLowerCase()];
+  if (!dialect) throw new Error(`Unknown DB_DRIVER "${driver}", use mysql or postgres`);
+  return dialect;
+}
+
+// Takes { driver, host, port, database, user, password }: the DB_* variables,
+// or what getConnectionSettings() of config.js reads from app/etc/env.php.
+function createSequelize(settings) {
+  const dialect = getDialect(settings.driver);
+  const sequelize = new Sequelize(settings.database, settings.user, settings.password, {
+    host: settings.host,
+    port: Number(settings.port) || DEFAULT_PORTS[dialect],
+    dialect,
+    freezeTableName: true,
+    logging: false,
+    pool: { max: 15, min: 2, acquire: 30000, idle: 10000 },
+    // Postgres cuts names after 63 characters, and the aliases of included
+    // models are longer.
+    minifyAliases: dialect === 'postgres',
+  });
+  return dialect === 'postgres' ? preparePostgres(sequelize) : sequelize;
+}
+
 function getSequelize() {
   if (!sequelizeInstance) {
-    sequelizeInstance = new Sequelize(
-      process.env.DB_NAME || 'magento',
-      process.env.DB_USER || 'magento',
-      process.env.DB_PASSWORD || 'magento',
-      {
-        host: process.env.DB_HOST || '127.0.0.1',
-        port: Number(process.env.DB_PORT) || 3306,
-        dialect: 'mysql',
-        freezeTableName: true,
-        logging: false,
-        pool: { max: 15, min: 2, acquire: 30000, idle: 10000 },
-      }
-    );
+    sequelizeInstance = createSequelize({
+      driver: process.env.DB_DRIVER,
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: process.env.DB_PORT,
+      database: process.env.DB_NAME || 'magento',
+      user: process.env.DB_USER || 'magento',
+      password: process.env.DB_PASSWORD || 'magento',
+    });
   }
   return sequelizeInstance;
 }
@@ -62,4 +91,4 @@ function getLiteModels(names) {
   return result;
 }
 
-module.exports = { getSequelize, getModels, getLiteModels };
+module.exports = { createSequelize, getSequelize, getModels, getLiteModels };
