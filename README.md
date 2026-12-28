@@ -1,5 +1,7 @@
 # NodeJento (formerly known as NodeGento)
 
+[![Tests](https://github.com/Genaker/nodejento/actions/workflows/tests.yml/badge.svg)](https://github.com/Genaker/nodejento/actions/workflows/tests.yml)
+
 NodeJS implementation of the Magento 2 ORM and Microservice Framework components without using legacy PHP.
  
 NodeJento is a NodeJs service providing an additional API surface that makes product, category, and any other data retrieval faster. 
@@ -692,6 +694,10 @@ EAV batching (including a live query-count regression test), the importer
 (create + re-import-updates-in-place + missing-file), and two direct
 regression tests for real bugs found in `app.js` (below). Tests that need
 the database skip cleanly (rather than failing) when it isn't reachable.
+
+GitHub runs all tests for every push and pull request (`.github/workflows/tests.yml`): on MySQL 8.4, on Postgres 18, and a
+comparison of both, with the same Magento demo store in each. The store can be downloaded for tests on your computer:
+[demo-store](https://github.com/Genaker/postgento/releases/tag/demo-store).
 
 `tests/databases.test.js` reads the same store from MySQL and Postgres and
 compares all products, categories, stock, prices and orders, and runs

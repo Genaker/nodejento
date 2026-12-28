@@ -1,0 +1,73 @@
+name: Tests
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash # stops when a command before a pipe fails
+jobs:
+  tests:
+    name: Node ${{ matrix.node }}, MySQL and Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_USER: magento, MYSQL_PASSWORD: magento, MYSQL_DATABASE: magento }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot" --health-interval 5s --health-retries 30
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: magento, POSTGRES_PASSWORD: magento, POSTGRES_DB: magento }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U magento" --health-interval 5s --health-retries 30
+    env:
+      DB_NAME: magento_node
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}", cache: npm }
+      - run: npm ci
+      - name: Tests without a database
+        run: DB_PORT=1 npm test
+      - name: The same demo store in both databases
+        run: |
+          url=https://github.com/Genaker/postgento/releases/download/demo-store
+          curl -fsSL --retry 3 $url/mysql.sql.gz -o /tmp/mysql.sql.gz
+          curl -fsSL --retry 3 $url/postgres.dump -o /tmp/postgres.dump
+          mysql="docker exec -i ${{ job.services.mysql.id }} mysql -uroot -proot"
+          postgres="docker exec -i ${{ job.services.postgres.id }}"
+          for name in magento_node magento_compare; do
+            $mysql -e "CREATE DATABASE $name COLLATE utf8mb4_general_ci; GRANT ALL ON $name.* TO magento"
+            gunzip -c /tmp/mysql.sql.gz | $mysql $name
+            $postgres createdb -U magento $name
+            $postgres pg_restore -U magento --no-owner -d $name < /tmp/postgres.dump
+          done
+      # a test without its database is skipped, here that is a failure
+      - name: Tests on MySQL
+        run: |
+          DB_DRIVER=mysql DB_PORT=3306 npm test | tee mysql.log
+          ! grep "not reachable" mysql.log
+      - name: Tests on Postgres
+        run: |
+          DB_DRIVER=postgres DB_PORT=5432 npm test | tee postgres.log
+          ! grep "not reachable" postgres.log
+      - name: Both databases give and store the same
+        env:
+          COMPARE_WRITES: 1
+          MYSQL_DB_NAME: magento_compare
+          POSTGRES_DB_NAME: magento_compare
+        run: |
+          node --test tests/databases.test.js | tee compare.log
+          ! grep "# SKIP" compare.log
