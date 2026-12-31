@@ -55,9 +55,11 @@ test('a token that is not certain is not answered', async (t) => {
   const real = tokenOf({});
   const { ask, asked } = await setup(t, { customers: { 5: customer(), 6: customer({ group_id: 3 }) }, accepted: [real] });
   // Another id or a longer life under the old signature: Magento does not take it.
-  for (const forged of [tokenOf({ uid: 6 }), tokenOf({ exp: now() + 99999 }), tokenOf({}, 'other')]) assert.equal((await ask(`Bearer ${forged}`)).error, 'customer token');
+  // The same token both times: a new one made a second later would be another token.
+  const unsigned = tokenOf({}, 'other');
+  for (const forged of [tokenOf({ uid: 6 }), tokenOf({ exp: now() + 99999 }), unsigned]) assert.equal((await ask(`Bearer ${forged}`)).error, 'customer token');
   const before = asked.length;
-  await ask(`Bearer ${tokenOf({}, 'other')}`);
+  await ask(`Bearer ${unsigned}`);
   assert.equal(asked.length, before, 'a refused token is not asked about again at once');
   // These do not even get to Magento.
   for (const other of [tokenOf({ exp: now() - 1 }), tokenOf({ utypid: 2 }), 'abc', 'a.b.c', '']) assert.equal((await ask(`Bearer ${other}`)).error, 'customer token', other);
