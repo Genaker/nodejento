@@ -21,6 +21,11 @@ function getDialect(driver) {
   return dialect;
 }
 
+// MySQL 8 without TLS sends its public key at login; taking it from the network is off unless asked for.
+function getDialectOptions(dialect) {
+  return dialect === 'mysql' && process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === '1' ? { allowPublicKeyRetrieval: true } : {};
+}
+
 // Takes { driver, host, port, database, user, password }: the DB_* variables,
 // or what getConnectionSettings() of config.js reads from app/etc/env.php.
 function createSequelize(settings) {
@@ -31,6 +36,7 @@ function createSequelize(settings) {
     dialect,
     freezeTableName: true,
     logging: false,
+    dialectOptions: getDialectOptions(dialect),
     pool: { max: 15, min: 2, acquire: 30000, idle: 10000 },
     // Postgres cuts names after 63 characters, and the aliases of included
     // models are longer.
@@ -94,4 +100,4 @@ function getLiteModels(names) {
   return result;
 }
 
-module.exports = { createSequelize, getSequelize, getModels, getLiteModels };
+module.exports = { createSequelize, getDialectOptions, getSequelize, getModels, getLiteModels };

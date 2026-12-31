@@ -297,3 +297,18 @@ test('the import writes the same products to both databases', { skip: writeSkip 
 test.after(async () => {
   await Promise.all(Object.values(databases).map(({ sequelize }) => sequelize.close()));
 });
+
+test('the public key of MySQL is taken from the network only when asked for', () => {
+  const { getDialectOptions } = require('../config/db');
+  const before = process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL;
+  try {
+    delete process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL;
+    assert.deepEqual(getDialectOptions('mysql'), {});
+    process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL = '1';
+    assert.deepEqual(getDialectOptions('mysql'), { allowPublicKeyRetrieval: true });
+    assert.deepEqual(getDialectOptions('postgres'), {});
+  } finally {
+    if (before === undefined) delete process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL;
+    else process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL = before;
+  }
+});

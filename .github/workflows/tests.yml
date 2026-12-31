@@ -34,6 +34,7 @@ jobs:
         options: --health-cmd "pg_isready -U magento" --health-interval 5s --health-retries 30
     env:
       DB_NAME: magento_node
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -107,6 +108,7 @@ jobs:
       DB_USER: root
       DB_PASSWORD: root
       DB_NAME: magento_live
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 1
       MAGENTO_VERSION: 2.4.9
       MAGENTO_DIR: /tmp/magento
       MAGENTO_GRAPHQL_URL: http://127.0.0.1:8080/graphql

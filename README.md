@@ -699,7 +699,7 @@ PHP, no Magento bootstrap, just a MySQL host/port/user/password/db. This is
 what `import_products.js`, `server.js`, and the test suite all use.
 
 ```
-cp .env.example .env   # then edit DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD
+cp .env.example .env   # then edit DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD; MySQL 8 without TLS may need DB_ALLOW_PUBLIC_KEY_RETRIEVAL=1
 ```
 
 ## Postgres / PostGento
