@@ -118,13 +118,13 @@ test('what is not reproduced is left to Magento', async () => {
   await assert.rejects(run({ filter: gear }, { database: db({ 'layeredNavigation.filterable': async () => [{ code: 'weight', input: 'text' }] }) }), NotAnswered);
 });
 
-test("a filter that Magento mixes from two attributes is left to Magento; options with the same sort_order are not", async () => {
+test("options with the same sort_order keep the order read; those of another attribute with the same code are left out", async () => {
   const layers = async (rows) => (await run({ filter: gear }, { database: db({ 'layeredNavigation.options': async () => rows }) })).page.aggregations(false);
   // Red and Black have the same sort_order: Magento's database decides which is first, here it is the order read.
   const color = (await layers([option(93, 'color', 49, 'Black', 1), option(93, 'color', 50, 'Red', 1), option(96, 'size', 60, 'S', 1), option(96, 'size', 61, 'M', 2)])).find((layer) => layer.attribute_code === 'color');
   assert.deepEqual(color.options.map((entry) => entry.label), ['Black', 'Red', '999']);
-  // An option of a customer attribute with the same code gets into Magento's answer.
-  await assert.rejects(layers([...OPTIONS, option(7, 'color', 1, 'Male', 0)]), NotAnswered);
+  // Magento shows this one too: an option of a customer attribute that has the same code.
+  assert.deepEqual(await layers([option(7, 'color', 1, 'Male', 0), ...OPTIONS]), await layers(OPTIONS));
 });
 
 test('the client: address and index from Magento\'s settings or OPENSEARCH_URL, trouble is not an answer', async () => {

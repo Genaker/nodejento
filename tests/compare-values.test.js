@@ -35,3 +35,10 @@ test('what differs between Magento versions with the same data is not a differen
   nodejento.aggregations[3].position = 1;
   assert.equal(differences(magento, nodejento).length, 1);
 });
+
+test('an option of another attribute that Magento adds to a filter with 0 products is not a difference', () => {
+  const filter = (...options) => ({ aggregations: [{ attribute_code: 'gender', count: options.length, options: options.map(([value, count]) => ({ value, count })) }] });
+  assert.deepEqual(differences(filter(['1', 0], ['80', 15]), filter(['80', 15])), []);
+  assert.equal(differences(filter(['1', 3], ['80', 15]), filter(['80', 15])).length > 0, true);
+  assert.equal(differences(filter(['80', 15]), filter(['1', 0], ['80', 15])).length > 0, true);
+});

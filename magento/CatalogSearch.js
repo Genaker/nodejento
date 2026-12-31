@@ -167,10 +167,9 @@ function attributeLayer(layer, buckets, labels) {
   if (!counts.size) return null;
   let known = [['0', 'No'], ['1', 'Yes']];
   if (layer.input !== 'boolean') {
-    const own = labels.filter((option) => option.attribute_code === layer.code && option.option_id !== null);
-    // Magento joins the options of every attribute with this code, a customer attribute included
-    // (gender: "Male", 0 products). What comes out of that is not reproduced.
-    if (own.some((option) => option.attribute_id !== layer.attribute_id)) throw new NotAnswered(`filter ${layer.code} of two attributes`);
+    // By attribute_id. Magento goes by the code: value 1 of a yes/no filter is also option 1, the customers'
+    // gender "Male", and it shows up among the products' genders with 0 products.
+    const own = labels.filter((option) => option.attribute_id === layer.attribute_id && option.option_id !== null);
     // By sort_order, as Magento. Of two options with the same one Magento's database decides which is
     // first, and that changes with the query and the connection; here it is always the older option.
     known = own.map((option) => [String(option.option_id), option.label]);
