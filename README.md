@@ -205,6 +205,10 @@ The features have small methods made to be replaced, each answering as plain Mag
 A field resolver gets `context.cacheTags`: `context.cacheTags.add('cms_b', [3])` adds Magento's tags `cms_b` and `cms_b_3`
 to the answer. The names of the loaded extensions are part of the cache key.
 
+**Database user.** The GraphQL server only reads. Give it a user that can do nothing else:
+`GRANT SELECT ON magento.* TO 'nodejento'@'10.0.%'`. What a visitor sends reaches SQL only as escaped values;
+`tests/graphql-injection.test.js` tries attacks on every argument that takes text.
+
 **Where to run it.** On the Magento server or next to it, in the same private network as the database, Redis and
 the search engine: an answer takes several queries, so every millisecond to the database counts several times
 (on a test shop the database was 0.26 ms away). The gateway may be farther away; it asks once per request.

@@ -16,4 +16,14 @@ function only(value) {
   });
 }
 
-module.exports = { NotAnswered, only };
+/**
+ * The values of a filter's `eq` and `in`, as text. The product filter is a scalar in the schema, so anything
+ * can be in it: the number 0 as an SKU would match nearly every product (MySQL compares text with it as 0).
+ */
+function filterValues(condition, what) {
+  const values = [condition.eq, ...[].concat(condition.in ?? [])].filter((value) => value !== undefined);
+  if (!values.length || values.some((value) => !['string', 'number'].includes(typeof value))) throw new NotAnswered(what);
+  return values.map(String);
+}
+
+module.exports = { filterValues, NotAnswered, only };

@@ -1,7 +1,7 @@
 const { decodeHTML } = require('entities');
 const { flattenProducts } = require('../utils/eav');
 const { Feature, uid, empty } = require('./Feature');
-const { NotAnswered, only } = require('./errors');
+const { NotAnswered, filterValues, only } = require('./errors');
 const { LINKED } = require('./LinkedProducts');
 
 // Products in the shape of Magento's `products` query, put together from the other features: prices,
@@ -277,9 +277,8 @@ class Products extends Feature {
     let items;
     let total;
     if (bySku) {
-      if (Object.keys(filter.sku).some((key) => !['eq', 'in'].includes(key))) throw new NotAnswered('product filter');
-      const skus = [...new Set([...(filter.sku.eq === undefined ? [] : [filter.sku.eq]), ...(filter.sku.in || [])])];
-      if (!skus.length) throw new NotAnswered('product filter');
+      if (!filter.sku || Object.keys(filter.sku).some((key) => !['eq', 'in'].includes(key))) throw new NotAnswered('product filter');
+      const skus = [...new Set(filterValues(filter.sku, 'product filter'))];
       if (skus.length > pageSize || currentPage !== 1) throw new NotAnswered('more products than one page');
       // The order Magento gives without a sort: the newest product first.
       items = (await this.describe(await this.bySku(skus), settings, store)).sort((a, b) => b.id - a.id);

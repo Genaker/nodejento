@@ -69,7 +69,7 @@ function createApp(magento, { cache } = {}) {
   });
   app.get('/health', async () => ({ ok: true }));
   // A broken body and an unknown path answer in GraphQL's shape too.
-  app.setErrorHandler((error, req, reply) => reply.code(error.statusCode && error.statusCode < 500 ? 200 : 500).send(failed(error.message)));
+  app.setErrorHandler((error, req, reply) => (error.statusCode < 500 ? reply.code(200).send(failed(error.message)) : (console.error('[graphql]', error), reply.code(500).send(failed('Internal server error')))));
   app.setNotFoundHandler((req, reply) => reply.code(404).send(failed('Not found')));
   return app;
 }
@@ -169,7 +169,8 @@ function createGraphql(magento) {
     if (result.errors) {
       const unexpected = result.errors.filter((error) => error.originalError && !(error.originalError instanceof NotAnswered));
       unexpected.forEach((error) => console.error('[graphql]', error.originalError));
-      result = { errors: result.errors.map((error) => ({ message: error.message, path: error.path })) };
+      // What went wrong inside (an SQL error, for example) stays in the log.
+      result = { errors: result.errors.map((error) => ({ message: unexpected.includes(error) ? 'Internal server error' : error.message, path: error.path })) };
     }
     return result;
   };

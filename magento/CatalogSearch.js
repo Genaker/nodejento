@@ -3,7 +3,7 @@
 // (graphql_product_search_with_aggregation); the layers are built as CatalogGraphQl builds them.
 const { Feature, uid } = require('./Feature');
 const { categoryId } = require('./Categories');
-const { NotAnswered } = require('./errors');
+const { NotAnswered, filterValues } = require('./errors');
 
 const VISIBLE_IN_CATALOG = [2, 4];
 const VISIBLE_IN_SEARCH = [3, 4];
@@ -54,9 +54,7 @@ function onlyKeys(object, allowed, what) {
 
 function listOf(condition, what) {
   onlyKeys(condition, ['eq', 'in'], what);
-  const values = [...(condition.eq === undefined ? [] : [condition.eq]), ...(condition.in || [])];
-  if (!values.length) throw new NotAnswered(what);
-  return values;
+  return filterValues(condition, what);
 }
 
 /** The `filter` argument as a search query: { query, categories }. */

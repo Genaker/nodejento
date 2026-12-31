@@ -36,7 +36,10 @@ function createSequelize(settings) {
     // models are longer.
     minifyAliases: dialect === 'postgres',
   });
-  return dialect === 'postgres' ? preparePostgres(sequelize) : sequelize;
+  if (dialect === 'postgres') return preparePostgres(sequelize);
+  // Sequelize escapes quotes with a backslash: under NO_BACKSLASH_ESCAPES that would let a value out of its quotes.
+  sequelize.addHook('afterConnect', (connection) => connection.promise().query("SET SESSION sql_mode = REPLACE(@@SESSION.sql_mode, 'NO_BACKSLASH_ESCAPES', '')"));
+  return sequelize;
 }
 
 function getSequelize() {
