@@ -107,16 +107,195 @@ console.log(Product);
 ## Magento/Adobe Commerce edition Node JS Support 
 If you have any issues and Enterprise (Adobe Commerce) Version support create a ticket or drop me email at: yegorshytikov@gmail.com
 
-## Nodejento Express.JS Microservices  
-The Magento less microservice can be built using two primary packages – Sequelize Magento ORM and Express or Fastify. 
+## GraphQL server in Magento's shape
 
-The Sequelize package connects microservices to the Magento MySQL Database directly using ORM models. The Express.js/Fastify is a web application server framework, designed for building web applications. It is the de facto standard server framework for Node.js.
+`npm run graphql` starts a GraphQL endpoint (`/graphql`, port `GRAPHQL_PORT`, default 4100) that answers some of
+Magento's own GraphQL fields from the database, without PHP. It takes the same request as Magento (GET or
+POST, the `Store` header) and gives the same answer, so a storefront needs no change.
+
+| Field | Answered |
+|---|---|
+| `route(url)` | categories, products, CMS pages, the home page, redirects; `null` for an unknown URL |
+| `categoryList(filters)` | by `category_uid` (`eq`, `in`): names, meta, URL, breadcrumbs, children with their product counts. A category with an image or a CMS block is left to Magento |
+| `products(search, filter, sort, pageSize, currentPage)` | a product by SKU: all of a product page, with options and variants, galleries, breadcrumbs and reviews, and its related, up-sell and cross-sell products. A category or a text search: relevance, filters, sorting, pages and the layered navigation, from Magento's own search index (OpenSearch / Elasticsearch). Prices and stock come from Magento's indexes. Left to Magento: bundles, downloadable products, the product page of grouped products and gift cards, tier prices, prices with tax, catalog permissions and shared catalogs, related products, searches for a number or an exact phrase, in other languages than en_US, or without a result |
+| `cmsPage(identifier)`, `cmsBlocks(identifiers)` | titles, layout and meta data. The content is HTML with Magento's directives and is not rendered here: an extension adds its own field for it |
+| `availableStores(useCurrentGroup)` | the store views of the website: codes, names, language, currencies, `welcome`. Other fields of a store are left to Magento |
+| `currency` | base and display currency with their symbols, the allowed currencies and their rates |
+
+It works with Magento Open Source (attribute values linked by `entity_id`) and Adobe Commerce (`row_id`, content
+staging): it looks at the database once and picks the right one, there is nothing to set. The ORM models in `Models/`
+and the `/nodejento` example of `app.js` are made for Open Source only.
+
+GitHub runs its tests on the Luma demo store in MySQL and Postgres, and on the same store in the table layout of
+Adobe Commerce (`tests/fixtures/to-commerce.js`). To run them on a local copy of that store:
+`DB_HOST=... DB_NAME=... node --test tests/graphql-db.test.js`.
+
+### Magento's features as classes (`magento/`)
+
+Every feature of Magento that is read here is one class in `magento/`: its tables (raw SQL) and its rules, the
+way Magento applies them. The GraphQL server only maps a field to a feature (`graphql/app.js`); anything else
+that needs Magento's data, a REST endpoint or a script, uses the same classes, so a rule is written once.
+
+```js
+const { Magento, EAV_MODELS } = require('./magento');
+const magento = new Magento(sequelize, getLiteModels(EAV_MODELS));
+const store = await magento.stores.get('default');
+const route = await magento.urlRewrites.find('gear/bags.html', store);   // { type: 'CATEGORY', entityId: 4, ... }
+const prices = await magento.prices.index([1, 2], store.website_id);      // Magento's price index
+const related = await magento.linkedProducts.ids(await magento.products.bySku(['24-MB01']), ['related_products'], store);
 ```
-const express = require('express')
+
+| Class | Feature of Magento |
+|---|---|
+| `Stores` | store views, settings of the admin by scope |
+| `Customers` | tokens of customers, their group |
+| `UrlRewrites` | URLs, redirects, what a URL leads to |
+| `Categories` | the tree, breadcrumbs, product counts |
+| `Products` | a product put together from the features below |
+| `Prices`, `Stock`, `Reviews`, `MediaGallery` | the price index, the stock index, reviews and ratings, images and the image cache |
+| `ConfigurableProducts` | variants, options, swatches |
+| `BundleProducts` | options and parts; dynamic and fixed prices, special prices, tier prices |
+| `GroupedProducts`, `GiftCards` | the parts of a grouped product; amounts and fields of a gift card |
+| `LinkedProducts`, `TargetRules` | related, up-sell and cross-sell products; Related Product Rules of Adobe Commerce |
+| `LayeredNavigation`, `CatalogSearch` | filters and sorting; Magento's search index |
+| `Cms` | CMS pages and blocks |
+| `ContentStaging` | versions of a row and `row_id` on Adobe Commerce |
+
+A feature reaches the others through `this.magento`. A method that reads a table takes a list of ids and is one
+query. In a test `fakeMagento({ 'prices.index': async () => ... })` (`tests/helpers.js`) replaces only the reads.
+
+### Extensions: what a shop's own modules add
+
+This server answers what Magento itself answers. Fields and rules that modules of a shop add to Magento's GraphQL
+are not part of it: they go into an extension, a folder or package of its own, named in `EXTENSIONS` (comma separated).
+
+```js
+// /srv/my-shop-extension/index.js      EXTENSIONS=/srv/my-shop-extension
+module.exports = ({ Feature, NotAnswered, only, uid, empty }) => ({
+  name: 'my-shop',
+  // GraphQL SDL: new types and fields
+  schema: 'extend type CmsPage { content_json: String }  extend type Query { topMenu: [MenuNode] }  type MenuNode { label: String }',
+  // (Base) => class: one of Magento's features with a rule changed, or a new one (Base is undefined then)
+  features: {
+    cms: (Cms) => class extends Cms {
+      pageFields(page, store) {
+        return { ...super.pageFields(page, store), content_json: () => toJson(page.content) };
+      }
+    },
+    menu: () => class Menu extends Feature { /* its tables and rules */ },
+  },
+  // top-level query fields
+  fields: (magento) => ({
+    topMenu: async (args, context) => magento.menu.nodes(await context.store()),
+  }),
+});
+```
+
+The features have small methods made to be replaced, each answering as plain Magento does:
+
+| Method | For |
+|---|---|
+| `Cms.pageFields(page, store)`, `Cms.blockFields(block, store)` | more fields of a CMS page or block |
+| `Categories.attributeCodes()`, `extraFields(attributes, store)`, `breadcrumbIds(path)`, `breadcrumb(id, attributes, level, suffix)` | more attributes and fields of a category, other breadcrumbs |
+| `Products.attributeCodes()`, `childAttributeCodes()`, `extraFields(row, attributes, { store, variants })`, `extraListFields({ filter, find, store })` | more attributes and fields of a product and of a product list |
+| `ConfigurableProducts.optionFields(option)` | more fields of a configurable option |
+| `LinkedProducts.chosenLimit(store)` | a limit for related products chosen in the admin |
+| `Stores.extraFields(row)` | more settings of a store view |
+
+A field resolver gets `context.cacheTags`: `context.cacheTags.add('cms_b', [3])` adds Magento's tags `cms_b` and `cms_b_3`
+to the answer. The names of the loaded extensions are part of the cache key.
+
+**Where to run it.** On the Magento server or next to it, in the same private network as the database, Redis and
+the search engine: an answer takes several queries, so every millisecond to the database counts several times
+(on a test shop the database was 0.26 ms away). The gateway may be farther away; it asks once per request.
+
+The price of a bundle is worked out from its parts and compared with Magento's price index; when they differ (a rule, a
+tax, something unknown) the bundle is left to Magento.
+
+**Is it the same as Magento?** One test asks a real Magento and NodeJento the same queries, for every product, category
+and URL of the shop, and compares the answers by value: the order of keys does not count, `34` and `34.0` are one number,
+a number is never a string. It needs both servers on one shop, and is skipped without them:
+
+```bash
+MAGENTO_GRAPHQL_URL=https://shop.example.com/graphql NODEJENTO_GRAPHQL_URL=http://127.0.0.1:4100/graphql npm test
+npm run compare   # the same from the command line, with times
+```
+
+`CUSTOMER_EMAIL` and `CUSTOMER_PASSWORD`: as that customer. `FLUX_GRAPHQL_DIR`: the queries of a Flux project in place of
+`compare/queries.js`. `MAX`: requests of a kind. `TOLERANCE` (0.0001): how far two numbers may be apart. What NodeJento
+leaves to Magento is counted, and is not a difference.
+
+The same data can come out of two Magentos in another form, and that is not a difference either: `&trade;` or `™` in a
+name (2.4.9 no longer changes the name), the order of filters of one position, no position or `0` for the price filter
+(Adobe's `catalog-graph-ql-aux` adds it). `STRICT_ORDER=1` counts them. On GitHub the test runs against Magento Open
+Source 2.4.9, installed by `tests/magento/install.sh` on the demo store.
+
+**Customers who are signed in** (`Authorization: Bearer ...`) get the prices, tier prices and rules of their customer
+group. It needs `MAGENTO_GRAPHQL_URL`: a token seen for the first time is shown to Magento once, so Magento's encryption key
+stays in Magento. For every request the database is asked whether the token was revoked and which group the customer has. A
+token that is forged, expired or revoked is not answered. The cache is by group, and an answer to a customer is
+`Cache-Control: private, no-store`. Rules for Customer Segments are left to Magento.
+
+It trusts Magento's indexes, so Magento's cron must run. A product whose catalog rule price was not renewed is left
+to Magento, because Magento then shows another price than its price index has.
+
+It is meant to run behind a gateway that knows Magento too. Whatever this server does not answer itself
+(a field that is not in `graphql/schema.graphql`, an unknown store, a case where Magento reports an error)
+comes back with `errors` and without `data`, and the gateway sends that request to Magento.
+
+Every answer has the cache tags Magento would send (`X-Magento-Tags: cat_p,cat_p_8`), so a cache in front can
+drop it when Magento purges a tag. One more is added: `cat_c_p_<id>` on a list of a category, which Magento
+purges when products join or leave it. An answer without tags (an unknown URL) should not be cached. The tags are made by one class,
+`cache/CacheTags.js`: a resolver hands it its data, `getTags()` gives the tags where the response is sent.
+
+Everything about caching is in `cache/`, apart from the business logic; `withCache()` there can wrap any other
+function as well. The server can keep its answers in Magento's own Redis (off by default):
+
+```
+CACHE_ENABLED=1
+CACHE_REDIS_URL=redis://redis:6379/0   # the database of Magento's default cache, not of the page cache
+CACHE_ID_PREFIX=69d_                   # cache > frontend > default > id_prefix in app/etc/env.php
+CACHE_SCOPE_TAG=MAGE                   # only if app/etc/di.xml of this Magento has another one
+CACHE_TTL=3600                         # after it an answer is given once more while a new one is made
+CACHE_EXPIRE=86400                     # after it a record is deleted
+CACHE_COMPRESSION=on                   # off: records from 16 KB are not compressed with Brotli
+```
+
+The records have the format and the tags of Magento's cache, so when product 1 is saved Magento itself deletes what has
+`cat_p_1`, and nothing else; no request or module is needed. `npm run cache:clean` clears only these records, and
+`npm run cache:clean cat_p_1 cms_b_1` only those of product 1 and CMS block 1. Good to know:
+
+* It is the format of `Cm_Cache_Backend_Redis` (checked with Magento 2.4.8). Where Magento's own records are not found
+  under this prefix, nothing is saved.
+* Redis has no tags of its own: Magento keeps a set of keys for each tag and deletes what is in it. Its option `use_lua`
+  works with these records too, on or off.
+* `cache:flush` and `cache:clean block_html` in Magento clear them too; `cache:clean full_page` does not.
+* A request with `Cache-Control: no-cache` gets a new answer. The response says `X-NodeJento-Cache: HIT`,
+  `STALE` or `MISS`.
+* Many requests for the same thing at once make it once (in each process); the others wait for it.
+
+On a demo store all 509 checked URLs, all 47 answered category requests and all 170 answered products gave the
+same answer as Magento, and so did 193 product pages and 136 category pages with filters, sorting and paging. Without
+any cache a product page takes 12 ms against 240 ms, a category page with 12 products and their variants 24 ms against
+460 ms.
+
+The search index is found through Magento's own settings. `OPENSEARCH_URL` (with user and password, if there are any)
+overrides the address.
+
+On Adobe Commerce the content staging version is the one Magento's cron has set, not the time now.
+
+## Nodejento Fastify Microservices
+A microservice without Magento's PHP can be built from two packages: the Sequelize Magento ORM and Fastify.
+
+Sequelize connects the microservice to the Magento database directly through the ORM models. Fastify is the
+web server. Measured on this project's GraphQL server it handles as many requests as plain `node:http` and
+about 1.3 to 3 times as many as Express, so the servers here (`server.js`, `app.js`, `graphql/server.js`) use it.
+```
+const fastify = require('fastify')
 const { Sequelize } = require('sequelize');
 var magentoModels = require("./Models/init-models");
 
-const app = express()
+const app = fastify()
 const port = 3000
 const sequelize = new Sequelize(
     'magento',
@@ -129,17 +308,17 @@ const sequelize = new Sequelize(
         freezeTableName: true
     });
 
-app.get('/nodejento', async (req, res) => {
+app.get('/nodejento', async () => {
   let Product = await magentoModels.CatalogProductEntity.findOne({ where: {'sku': '24-MB01'}});
-  res.send(Product.toJSON())
+  return Product.toJSON()
 })
 
-app.listen(port, () => {
+app.listen({ port }).then(() => {
   console.log(`Magento Node JS microservice listening at http://localhost:${port}`)
 })
 ```
 
-# Live Express server reloading 
+# Live server reloading 
 
 **Nodemon** is a utility that will monitor for any changes in your source and automatically restart your server. Perfect for development.
 
@@ -667,7 +846,7 @@ memory is a clean, low-noise signal for it even when total time isn't.
 
 ## Storefront
 
-`server.js` is a small Express + EJS storefront exercising the same
+`server.js` is a small Fastify + EJS storefront exercising the same
 read path the ORM layer is meant for: `/` (category list), `/category/:id`
 (paginated product grid, real DB-level `LIMIT`/`OFFSET` via the
 `catalog_category_product` link table, not in-memory pagination), and

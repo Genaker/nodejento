@@ -1,0 +1,678 @@
+# The part of Magento's GraphQL schema this server answers. A query that uses anything else
+# fails validation, and the gateway in front sends it to Magento.
+
+type Query {
+  route(url: String!): RoutableInterface
+  categoryList(filters: CategoryFilterInput): [CategoryTree]
+  cmsPage(id: Int, identifier: String): CmsPage
+  cmsBlocks(identifiers: [String]): CmsBlocks
+  availableStores(useCurrentGroup: Boolean): [StoreConfig]
+  currency: Currency
+  products(search: String, filter: ProductAttributeFilterInput, pageSize: Int = 20, currentPage: Int = 1, sort: ProductAttributeSortInput): Products
+}
+
+# A store view of the website. Only what is read from the store tables and a few settings.
+type StoreConfig {
+  id: Int
+  code: String
+  store_code: ID
+  store_name: String
+  store_sort_order: Int
+  is_default_store: Boolean
+  store_group_code: ID
+  store_group_name: String
+  is_default_store_group: Boolean
+  website_id: Int
+  website_code: ID
+  website_name: String
+  locale: String
+  base_currency_code: String
+  default_display_currency_code: String
+  welcome: String
+}
+
+type Currency {
+  base_currency_code: String
+  base_currency_symbol: String
+  default_display_currency_code: String
+  default_display_currency_symbol: String
+  available_currency_codes: [String]
+  exchange_rates: [ExchangeRate]
+}
+
+type ExchangeRate {
+  currency_to: String
+  rate: Float
+}
+
+input FilterEqualTypeInput {
+  eq: String
+  in: [String]
+}
+
+input FilterMatchTypeInput {
+  match: String
+}
+
+input CategoryFilterInput {
+  category_uid: FilterEqualTypeInput
+  ids: FilterEqualTypeInput
+  parent_id: FilterEqualTypeInput
+  parent_category_uid: FilterEqualTypeInput
+  url_key: FilterEqualTypeInput
+  url_path: FilterEqualTypeInput
+  name: FilterMatchTypeInput
+}
+
+type Breadcrumb {
+  category_id: Int
+  category_uid: ID!
+  category_level: Int
+  category_name: String
+  category_url_path: String
+  category_url_key: String
+}
+
+type CmsBlock {
+  identifier: String
+  title: String
+}
+
+type CategoryProducts {
+  total_count: Int
+}
+
+enum UrlRewriteEntityTypeEnum {
+  CMS_PAGE
+  PRODUCT
+  CATEGORY
+}
+
+interface RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+}
+
+type RoutableUrl implements RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+}
+
+type CmsPage implements RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  identifier: String
+  page_layout: String
+  url_key: String
+  title: String
+  content_heading: String
+  meta_title: String
+  meta_description: String
+  meta_keywords: String
+}
+
+type CmsBlocks {
+  items: [CmsBlock]
+}
+
+type CategoryTree implements RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  uid: ID!
+  name: String
+  display_mode: String
+  page_layout: String
+  meta_title: String
+  meta_description: String
+  image: String
+  is_anchor: Int
+  canonical_url: String
+  url_path: String
+  url_suffix: String
+  url_key: String
+  cms_block: CmsBlock
+  breadcrumbs: [Breadcrumb]
+  children_count: String
+  children: [CategoryTree]
+  products: CategoryProducts
+}
+
+interface ProductInterface {
+  uid: ID!
+  id: Int
+  sku: String
+  name: String
+  page_layout: String
+  url_key: String
+  url_suffix: String
+  stock_status: ProductStockStatus
+  short_description: ComplexTextValue
+  rating_summary: Float!
+  review_count: Int!
+  related_products: [ProductInterface]
+  upsell_products: [ProductInterface]
+  crosssell_products: [ProductInterface]
+  staged: Boolean!
+  reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews!
+  meta_title: String
+  meta_description: String
+  meta_keyword: String
+  media_gallery: [MediaGalleryInterface]
+  categories: [CategoryTree]
+  small_image: ProductImage
+  price_range: PriceRange!
+  price_tiers: [TierPrice]
+}
+
+enum ProductStockStatus {
+  IN_STOCK
+  OUT_OF_STOCK
+}
+
+type ComplexTextValue {
+  html: String!
+}
+
+interface MediaGalleryInterface {
+  url: String
+  label: String
+  position: Int
+  disabled: Boolean
+}
+
+type ProductImage implements MediaGalleryInterface {
+  url: String
+  label: String
+  position: Int
+  disabled: Boolean
+  types: [String]
+}
+
+type ProductVideo implements MediaGalleryInterface {
+  url: String
+  label: String
+  position: Int
+  disabled: Boolean
+  video_content: ProductVideoContent
+}
+
+type ProductVideoContent {
+  media_type: String
+  video_provider: String
+  video_url: String
+  video_title: String
+  video_description: String
+  video_metadata: String
+}
+
+type Money {
+  value: Float
+  currency: String
+}
+
+type ProductPrice {
+  regular_price: Money!
+  final_price: Money!
+}
+
+type PriceRange {
+  minimum_price: ProductPrice!
+  maximum_price: ProductPrice
+}
+
+type ProductDiscount {
+  amount_off: Float
+  percent_off: Float
+}
+
+type TierPrice {
+  quantity: Float
+  final_price: Money
+  discount: ProductDiscount
+}
+
+interface SwatchDataInterface {
+  value: String
+}
+
+type ColorSwatchData implements SwatchDataInterface {
+  value: String
+}
+
+type TextSwatchData implements SwatchDataInterface {
+  value: String
+}
+
+type ConfigurableProductOptionsValues {
+  uid: ID
+  label: String
+  value_index: Int
+  use_default_value: Boolean
+  swatch_data: SwatchDataInterface
+}
+
+type ConfigurableProductOptions {
+  uid: ID!
+  attribute_uid: ID!
+  attribute_id: String
+  attribute_code: String
+  position: Int
+  label: String
+  values: [ConfigurableProductOptionsValues]
+}
+
+type ConfigurableAttributeOption {
+  uid: ID!
+  code: String
+  value_index: Int
+  label: String
+}
+
+type ConfigurableVariant {
+  attributes: [ConfigurableAttributeOption]
+  product: SimpleProduct
+}
+
+type Products {
+  total_count: Int
+  items: [ProductInterface]
+  page_info: SearchResultPageInfo
+  aggregations(filter: AggregationsFilterInput): [Aggregation]
+  sort_fields: SortFields
+  suggestions: [SearchSuggestion]
+}
+
+type SearchResultPageInfo {
+  current_page: Int
+  page_size: Int
+  total_pages: Int
+}
+
+input AggregationsFilterInput {
+  category: AggregationsCategoryFilterInput
+}
+
+input AggregationsCategoryFilterInput {
+  includeDirectChildrenOnly: Boolean
+}
+
+type Aggregation {
+  attribute_code: String!
+  count: Int
+  label: String
+  position: Int
+  options: [AggregationOption]
+}
+
+interface AggregationOptionInterface {
+  count: Int
+  label: String
+  value: String!
+}
+
+type AggregationOption implements AggregationOptionInterface {
+  count: Int
+  label: String
+  value: String!
+}
+
+type SortFields {
+  default: String
+  options: [SortField]
+}
+
+type SortField {
+  label: String
+  value: String
+}
+
+type SearchSuggestion {
+  search: String!
+}
+
+type ProductReviews {
+  items: [ProductReview]!
+}
+
+type ProductReview {
+  nickname: String!
+  summary: String!
+  text: String!
+  average_rating: Float!
+  created_at: String!
+}
+
+# In Magento these are input types with a field per attribute, different in every shop. Here they take
+# any object, and the resolver refuses what it does not know.
+scalar ProductAttributeFilterInput
+scalar ProductAttributeSortInput
+
+type SimpleProduct implements ProductInterface & RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  uid: ID!
+  id: Int
+  sku: String
+  name: String
+  page_layout: String
+  url_key: String
+  url_suffix: String
+  stock_status: ProductStockStatus
+  short_description: ComplexTextValue
+  rating_summary: Float!
+  review_count: Int!
+  related_products: [ProductInterface]
+  upsell_products: [ProductInterface]
+  crosssell_products: [ProductInterface]
+  staged: Boolean!
+  reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews!
+  meta_title: String
+  meta_description: String
+  meta_keyword: String
+  media_gallery: [MediaGalleryInterface]
+  categories: [CategoryTree]
+  small_image: ProductImage
+  price_range: PriceRange!
+  price_tiers: [TierPrice]
+}
+
+type VirtualProduct implements ProductInterface & RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  uid: ID!
+  id: Int
+  sku: String
+  name: String
+  page_layout: String
+  url_key: String
+  url_suffix: String
+  stock_status: ProductStockStatus
+  short_description: ComplexTextValue
+  rating_summary: Float!
+  review_count: Int!
+  related_products: [ProductInterface]
+  upsell_products: [ProductInterface]
+  crosssell_products: [ProductInterface]
+  staged: Boolean!
+  reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews!
+  meta_title: String
+  meta_description: String
+  meta_keyword: String
+  media_gallery: [MediaGalleryInterface]
+  categories: [CategoryTree]
+  small_image: ProductImage
+  price_range: PriceRange!
+  price_tiers: [TierPrice]
+  options: [CustomizableOptionInterface]
+}
+
+type ConfigurableProduct implements ProductInterface & RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  uid: ID!
+  id: Int
+  sku: String
+  name: String
+  page_layout: String
+  url_key: String
+  url_suffix: String
+  stock_status: ProductStockStatus
+  short_description: ComplexTextValue
+  rating_summary: Float!
+  review_count: Int!
+  related_products: [ProductInterface]
+  upsell_products: [ProductInterface]
+  crosssell_products: [ProductInterface]
+  staged: Boolean!
+  reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews!
+  meta_title: String
+  meta_description: String
+  meta_keyword: String
+  media_gallery: [MediaGalleryInterface]
+  categories: [CategoryTree]
+  small_image: ProductImage
+  price_range: PriceRange!
+  price_tiers: [TierPrice]
+  configurable_options: [ConfigurableProductOptions]
+  variants: [ConfigurableVariant]
+}
+
+type BundleProduct implements ProductInterface & RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  uid: ID!
+  id: Int
+  sku: String
+  name: String
+  page_layout: String
+  url_key: String
+  url_suffix: String
+  stock_status: ProductStockStatus
+  short_description: ComplexTextValue
+  rating_summary: Float!
+  review_count: Int!
+  related_products: [ProductInterface]
+  upsell_products: [ProductInterface]
+  crosssell_products: [ProductInterface]
+  staged: Boolean!
+  reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews!
+  meta_title: String
+  meta_description: String
+  meta_keyword: String
+  media_gallery: [MediaGalleryInterface]
+  categories: [CategoryTree]
+  small_image: ProductImage
+  price_range: PriceRange!
+  price_tiers: [TierPrice]
+  dynamic_sku: Boolean
+  dynamic_price: Boolean
+  dynamic_weight: Boolean
+  price_view: String
+  ship_bundle_items: String
+  items: [BundleItem]
+}
+
+type DownloadableProduct implements ProductInterface & RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  uid: ID!
+  id: Int
+  sku: String
+  name: String
+  page_layout: String
+  url_key: String
+  url_suffix: String
+  stock_status: ProductStockStatus
+  short_description: ComplexTextValue
+  rating_summary: Float!
+  review_count: Int!
+  related_products: [ProductInterface]
+  upsell_products: [ProductInterface]
+  crosssell_products: [ProductInterface]
+  staged: Boolean!
+  reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews!
+  meta_title: String
+  meta_description: String
+  meta_keyword: String
+  media_gallery: [MediaGalleryInterface]
+  categories: [CategoryTree]
+  small_image: ProductImage
+  price_range: PriceRange!
+  price_tiers: [TierPrice]
+  downloadable_product_links: [DownloadableProductLinks]
+  downloadable_product_samples: [DownloadableProductSamples]
+}
+
+type GroupedProduct implements ProductInterface & RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  uid: ID!
+  id: Int
+  sku: String
+  name: String
+  page_layout: String
+  url_key: String
+  url_suffix: String
+  stock_status: ProductStockStatus
+  short_description: ComplexTextValue
+  rating_summary: Float!
+  review_count: Int!
+  related_products: [ProductInterface]
+  upsell_products: [ProductInterface]
+  crosssell_products: [ProductInterface]
+  staged: Boolean!
+  reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews!
+  meta_title: String
+  meta_description: String
+  meta_keyword: String
+  media_gallery: [MediaGalleryInterface]
+  categories: [CategoryTree]
+  small_image: ProductImage
+  price_range: PriceRange!
+  price_tiers: [TierPrice]
+  items: [GroupedProductItem]
+  product_links: [ProductLinks]
+}
+
+type GiftCardProduct implements ProductInterface & RoutableInterface {
+  relative_url: String
+  redirect_code: Int!
+  type: UrlRewriteEntityTypeEnum
+  uid: ID!
+  id: Int
+  sku: String
+  name: String
+  page_layout: String
+  url_key: String
+  url_suffix: String
+  stock_status: ProductStockStatus
+  short_description: ComplexTextValue
+  rating_summary: Float!
+  review_count: Int!
+  related_products: [ProductInterface]
+  upsell_products: [ProductInterface]
+  crosssell_products: [ProductInterface]
+  staged: Boolean!
+  reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews!
+  meta_title: String
+  meta_description: String
+  meta_keyword: String
+  media_gallery: [MediaGalleryInterface]
+  categories: [CategoryTree]
+  small_image: ProductImage
+  price_range: PriceRange!
+  price_tiers: [TierPrice]
+  allow_message: Boolean
+  message_max_length: Int
+  allow_open_amount: Boolean
+  open_amount_min: Float
+  open_amount_max: Float
+  is_returnable: String
+  is_redeemable: Boolean
+  giftcard_type: String
+  giftcard_amounts: [GiftCardAmounts]
+  gift_card_options: [CustomizableFieldOption]!
+}
+
+# Fields of the product page for the types this server leaves to Magento. They are here so that the
+# query is valid; nothing resolves them.
+
+type GroupedProductItem {
+  product: ProductInterface
+}
+
+type ProductLinks {
+  linked_product_sku: String
+  position: Int
+  link_type: String
+}
+
+type BundleItem {
+  uid: ID
+  title: String
+  required: Boolean
+  type: String
+  position: Int
+  sku: String
+  option_id: Int
+  price_range: PriceRange!
+  options: [BundleItemOption]
+}
+
+type BundleItemOption {
+  uid: ID!
+  id: Int
+  quantity: Float
+  position: Int
+  is_default: Boolean
+  price: Float
+  price_type: String
+  can_change_quantity: Boolean
+  label: String
+  product: ProductInterface
+}
+
+type GiftCardAmounts {
+  value_id: Int
+  website_id: Int
+  value: Float
+  attribute_id: Int
+  website_value: Float
+}
+
+interface CustomizableOptionInterface {
+  uid: ID!
+  title: String
+  required: Boolean
+  sort_order: Int
+}
+
+type CustomizableFieldOption implements CustomizableOptionInterface {
+  uid: ID!
+  title: String
+  required: Boolean
+  sort_order: Int
+}
+
+type CustomizableDropDownOption implements CustomizableOptionInterface {
+  uid: ID!
+  title: String
+  required: Boolean
+  sort_order: Int
+  value: [CustomizableDropDownValue]
+}
+
+type CustomizableDropDownValue {
+  uid: ID!
+  option_type_id: Int
+  price: Float
+  price_type: String
+  sku: String
+  sort_order: Int
+  title: String
+}
+
+type DownloadableProductLinks {
+  uid: ID!
+  price: Float
+  sample_url: String
+  sort_order: Int
+  title: String
+}
+
+type DownloadableProductSamples {
+  id: Int
+  sample_url: String
+  sort_order: Int
+  title: String
+}

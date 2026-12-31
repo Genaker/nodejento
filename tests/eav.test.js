@@ -15,6 +15,9 @@ test('flattenProducts issues a bounded number of queries regardless of entity co
     return;
   }
 
+  // Asked once per connection, not per call: does this database link values by row_id?
+  await flattenProducts(models, ids, ['url_key']);
+
   // Wrapping sequelize.query() directly (verified empirically to be a clean
   // 1:1 count of round trips) -- Sequelize's own 'afterQuery' hook was tried
   // first and found to fire ~2x per logical query, which would make this

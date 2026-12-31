@@ -4,7 +4,10 @@
   "description": "Magento 2 NodeJS",
   "main": "server.js",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "graphql": "node graphql/server.js",
+    "cache:clean": "node cache/clean.js",
+    "compare": "node compare/run.js"
   },
   "repository": {
     "type": "git",
@@ -25,7 +28,10 @@
     "csv-parse": "^7.0.2",
     "dotenv": "^17.4.2",
     "ejs": "^6.0.1",
-    "express": "^5.2.1",
+    "entities": "^6.0.1",
+    "fastify": "^5.0.0",
+    "graphql": "^16.16.0",
+    "ioredis": "^5.11.1",
     "mysql2": "^2.2.5",
     "sequelize": "^6.37.8"
   },
