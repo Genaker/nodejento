@@ -1,5 +1,5 @@
 // The queries of the comparison: fields that plain Magento has, so it runs against any shop.
-// With FLUX_GRAPHQL_DIR the queries of that Flux project are used in their place (see run.js).
+// With QUERIES_DIR the queries of a storefront are used in their place (see compare.js).
 const PRICE = 'price_range { minimum_price { regular_price { value currency } final_price { value currency } } maximum_price { regular_price { value currency } final_price { value currency } } } price_tiers { quantity final_price { value currency } discount { amount_off percent_off } }';
 const CARD = `__typename uid sku name url_key url_suffix stock_status rating_summary review_count small_image { url label } ${PRICE}`;
 const PRODUCT = `${CARD} meta_title meta_description meta_keyword short_description { html } media_gallery { url label position disabled } categories { uid name url_path }

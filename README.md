@@ -221,8 +221,9 @@ MAGENTO_GRAPHQL_URL=https://shop.example.com/graphql NODEJENTO_GRAPHQL_URL=http:
 npm run compare   # the same from the command line, with times
 ```
 
-`CUSTOMER_EMAIL` and `CUSTOMER_PASSWORD`: as that customer. `FLUX_GRAPHQL_DIR`: the queries of a Flux project in place of
-`compare/queries.js`. `MAX`: requests of a kind. `TOLERANCE` (0.0001): how far two numbers may be apart. What NodeJento
+`CUSTOMER_EMAIL` and `CUSTOMER_PASSWORD`: as that customer. `QUERIES_DIR`: the queries of a storefront (its graphql-codegen
+`*.generated.ts` files) in place of `compare/queries.js`, with `QUERY_NAMES` naming its operations, as in
+`product:getProduct,list:getProducts` (kinds: `route`, `product`, `linked`, `list`, `categories`, `page`, `menu`). `MAX`: requests of a kind. `TOLERANCE` (0.0001): how far two numbers may be apart. What NodeJento
 leaves to Magento is counted, and is not a difference.
 
 The same data can come out of two Magentos in another form, and that is not a difference either: `&trade;` or `™` in a

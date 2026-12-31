@@ -3,7 +3,7 @@
 //
 // NODEJENTO_GRAPHQL_URL (http://127.0.0.1:4100/graphql), STORE (the default store), MAX (requests of a
 // kind), TOLERANCE (0.0001), STRICT_ORDER=1, CUSTOMER_EMAIL and CUSTOMER_PASSWORD (as that customer),
-// FLUX_GRAPHQL_DIR (the queries of a Flux project in place of queries.js).
+// QUERIES_DIR (the queries of a storefront in place of queries.js) with QUERY_NAMES (their operation names).
 const fs = require('node:fs');
 const path = require('node:path');
 const { print } = require('graphql');
@@ -26,8 +26,9 @@ async function ask(url, query, variables) {
   }
 }
 
-// The queries Flux sends: the documents of its generated files, by operation name.
-function fluxQueries(dir) {
+// The queries a storefront sends: the documents of its graphql-codegen files (*.generated.ts), by operation name.
+// QUERY_NAMES: kind:operation pairs, as in product:getProduct,list:getProducts. Without it the kind is the name.
+function storefrontQueries(dir) {
   const found = {};
   for (const file of fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.generated.ts'))) {
     for (const [, json] of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/^export const \w+ = (\{"kind":"Document".*\}) as unknown as DocumentNode/gm)) {
@@ -36,8 +37,9 @@ function fluxQueries(dir) {
       if (name) found[name] = print(document);
     }
   }
-  const pick = (name) => found[name] || (console.log(`${name} is not a query of this Flux: skipped`), undefined);
-  return { route: pick('route'), product: pick('getMainProduct'), linked: pick('getAdditionalProducts'), list: pick('getProductsList'), categories: pick('getCategoryList'), page: pick('getCmsPage'), menu: pick('getTopMenuHierarchy') };
+  const names = Object.fromEntries((process.env.QUERY_NAMES || '').split(',').filter(Boolean).map((pair) => pair.trim().split(':')));
+  const pick = (kind) => found[names[kind] || kind] || (console.log(`${names[kind] || kind} is not a query in ${dir}: ${kind} skipped`), undefined);
+  return Object.fromEntries(['route', 'product', 'linked', 'list', 'categories', 'page', 'menu'].map((kind) => [kind, pick(kind)]));
 }
 
 const short = (value) => { const text = JSON.stringify(value); return text.length > 70 ? `${text.slice(0, 70)}…` : text; };
@@ -45,7 +47,7 @@ const short = (value) => { const text = JSON.stringify(value); return text.lengt
 /** What is compared on this shop: [{ name, query, cases }], read from Magento. Signs in first when a customer is given. */
 async function prepare(log = () => {}) {
   if (!MAGENTO) throw new Error('MAGENTO_GRAPHQL_URL is not set');
-  const queries = process.env.FLUX_GRAPHQL_DIR ? fluxQueries(process.env.FLUX_GRAPHQL_DIR) : own;
+  const queries = process.env.QUERIES_DIR ? storefrontQueries(process.env.QUERIES_DIR) : own;
   if (process.env.CUSTOMER_EMAIL) {
     const { body } = await ask(MAGENTO, 'mutation($email: String!, $password: String!) { generateCustomerToken(email: $email, password: $password) { token } }', { email: process.env.CUSTOMER_EMAIL, password: process.env.CUSTOMER_PASSWORD });
     if (!body.data?.generateCustomerToken?.token) throw new Error('the customer could not sign in');
