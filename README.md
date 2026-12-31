@@ -262,6 +262,9 @@ CACHE_EXPIRE=86400                     # after it a record is deleted
 CACHE_COMPRESSION=on                   # off: records from 16 KB are not compressed with Brotli
 ```
 
+`CACHE_ENABLED=0` switches it off (restart the server): each request is answered from the database. Only settings, such as
+the store's configuration and the list of filters, stay in the memory of the process for 5 seconds.
+
 The records have the format and the tags of Magento's cache, so when product 1 is saved Magento itself deletes what has
 `cat_p_1`, and nothing else; no request or module is needed. `npm run cache:clean` clears only these records, and
 `npm run cache:clean cat_p_1 cms_b_1` only those of product 1 and CMS block 1. Good to know:
