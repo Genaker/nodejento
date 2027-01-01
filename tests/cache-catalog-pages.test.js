@@ -92,6 +92,34 @@ for (const format of ['zend', 'symfony']) {
   });
 }
 
+test('auto: the format is the one Magento writes here, and zend until Magento has written', async (t) => {
+  if (!(await skipUnlessRedisReachable(t))) return;
+  await tidy();
+  const save = async (cache) => {
+    const key = cache.key('a');
+    await cache.set(key, 1, ['cat_p_1']);
+    return key;
+  };
+  assert.match(await save(new MagentoRedisCache(redis, { prefix: PREFIX })), /^zc:k:/, 'nothing of Magento yet');
+  await redis.sadd(formatOf('zend', PREFIX).tagSet('MAGE'), 'L_1');
+  assert.match(await save(new MagentoRedisCache(redis, { prefix: PREFIX })), /^zc:k:/);
+
+  // Magento 2.4.9 after an upgrade: the old sets are still there.
+  await redis.sadd(formatOf('symfony', PREFIX).tagSet('MAGE'), 'L_1');
+  const cache = new MagentoRedisCache(redis, { prefix: PREFIX });
+  const early = cache.key('a');
+  assert.equal(await cache.set(early, 1, ['cat_p_1']), false, 'a key made before the format was found is not saved');
+  assert.equal(await cache.get(early), undefined);
+  const key = cache.key('a');
+  assert.equal(key, formatOf('symfony', PREFIX).record(key.slice(PREFIX.length + 1)));
+  assert.equal(await cache.set(key, 2, ['cat_p_1']), true);
+  assert.deepEqual(await cache.get(key), { value: 2, stale: false });
+  await magentoClears('symfony', 'CAT_P_1');
+  assert.equal(await cache.get(key), undefined);
+  assert.equal(new MagentoRedisCache(redis, { prefix: PREFIX, format: 'zend' }).key('a').startsWith('zc:k:'), true, 'a set format stays');
+  await tidy();
+});
+
 test('the shop: pages and names are kept, a price is read every time, Magento clears what it saves', async (t) => {
   if (!(await skipUnlessDbReachable(t)) || !(await skipUnlessRedisReachable(t))) return;
   await tidy();
