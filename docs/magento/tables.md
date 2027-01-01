@@ -1,13 +1,13 @@
 # Every table, by name
 
 Made from the schema files (`etc/db_schema.xml`) of Adobe Commerce 2.4.8 with Multi Source Inventory, and of
-Adobe Commerce 2.4.7 with B2B. 475 tables. "Both": the module is part of Magento Open Source too (by Composer's
+Adobe Commerce 2.4.7 with B2B. 475 tables, and 8 the framework makes at install (at the end). "Both": the module is part of Magento Open Source too (by Composer's
 list of its packages). Left out: the work tables of indexers (`*_idx`, `*_tmp`, `*_replica`).
 Not in any schema file, because Magento makes them as it runs: `catalog_category_product_index_store<N>`,
 `inventory_stock_<id>`, `sequence_<document>_<store_id>`, the changelog tables `<indexer>_cl`, and
 `catalog_product_flat_<N>`. A shop's own modules and extensions add more.
 
-"Module" is the one that defines the table; others may add columns. A table without a file is not described here.
+"Module" is the one that defines the table; others may add columns.
 
 | Table | Module | Edition | Described in |
 |---|---|---|---|
@@ -92,7 +92,7 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `catalogrule_product` | catalog-rule | both | [promotions.md](promotions.md) |
 | `catalogrule_product_price` | catalog-rule | both | [promotions.md](promotions.md) |
 | `catalogrule_website` | catalog-rule-staging | Adobe Commerce | [promotions.md](promotions.md) |
-| `catalogsearch_recommendations` | advanced-search | both |  |
+| `catalogsearch_recommendations` | advanced-search | both | [system-tables.md](system-tables.md) |
 | `checkout_agreement` | checkout-agreements | both | [payments-and-shipping.md](payments-and-shipping.md) |
 | `checkout_agreement_store` | checkout-agreements | both | [payments-and-shipping.md](payments-and-shipping.md) |
 | `cms_block` | cms | both | [urls.md](urls.md) |
@@ -134,7 +134,7 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `customer_group_excluded_website` | customer | both | [customers.md](customers.md) |
 | `customer_log` | customer | both | [customers.md](customers.md) |
 | `customer_visitor` | customer | both | [customers.md](customers.md) |
-| `data_exporter_uuid` | data-exporter | Adobe Commerce |  |
+| `data_exporter_uuid` | data-exporter | Adobe Commerce | [system-tables.md](system-tables.md) |
 | `design_change` | theme | both | [admin-and-content.md](admin-and-content.md) |
 | `directory_country` | directory | both | [payments-and-shipping.md](payments-and-shipping.md) |
 | `directory_country_format` | directory | both | [payments-and-shipping.md](payments-and-shipping.md) |
@@ -170,10 +170,10 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `eav_form_type` | eav | both | [eav.md](eav.md) |
 | `eav_form_type_entity` | eav | both | [eav.md](eav.md) |
 | `email_template` | email | both | [admin-and-content.md](admin-and-content.md) |
-| `event_data` | adobe-commerce-events-client | Adobe Commerce |  |
-| `event_provider` | adobe-commerce-events-client | Adobe Commerce |  |
+| `event_data` | adobe-commerce-events-client | Adobe Commerce | [system-tables.md](system-tables.md) |
+| `event_provider` | adobe-commerce-events-client | Adobe Commerce | [system-tables.md](system-tables.md) |
 | `gift_message` | gift-message | both | [payments-and-shipping.md](payments-and-shipping.md) |
-| `googleoptimizer_code` | google-optimizer | both |  |
+| `googleoptimizer_code` | google-optimizer | both | [system-tables.md](system-tables.md) |
 | `import_history` | import-export | both | [admin-and-content.md](admin-and-content.md) |
 | `importexport_importdata` | import-export | both | [admin-and-content.md](admin-and-content.md) |
 | `indexer_state` | indexer | both | [indexers-and-cron.md](indexers-and-cron.md) |
@@ -282,7 +282,7 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `magento_versionscms_hierarchy_metadata` | versions-cms | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_versionscms_hierarchy_node` | versions-cms | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_versionscms_increment` | versions-cms | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `media_content_asset` | media-content | both |  |
+| `media_content_asset` | media-content | both | [system-tables.md](system-tables.md) |
 | `media_gallery_asset` | media-gallery | both | [admin-and-content.md](admin-and-content.md) |
 | `media_gallery_asset_keyword` | media-gallery | both | [admin-and-content.md](admin-and-content.md) |
 | `media_gallery_keyword` | media-gallery | both | [admin-and-content.md](admin-and-content.md) |
@@ -310,14 +310,14 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `oauth_nonce` | integration | both | [admin-and-content.md](admin-and-content.md) |
 | `oauth_token` | integration | both | [customers.md](customers.md) |
 | `oauth_token_request_log` | integration | both | [admin-and-content.md](admin-and-content.md) |
-| `pagebuilder_template` | page-builder | both |  |
+| `pagebuilder_template` | page-builder | both | [system-tables.md](system-tables.md) |
 | `password_reset_request_event` | security | both | [admin-and-content.md](admin-and-content.md) |
-| `payment_services_order_data_production_submitted_hash` | payment-services-saas-export | both |  |
-| `payment_services_order_data_sandbox_submitted_hash` | payment-services-saas-export | both |  |
-| `payment_services_order_status_data_prod_submitted_hash` | payment-services-saas-export | both |  |
-| `payment_services_order_status_data_sandbox_submitted_hash` | payment-services-saas-export | both |  |
-| `payment_services_store_data_production_submitted_hash` | payment-services-saas-export | both |  |
-| `payment_services_store_data_sandbox_submitted_hash` | payment-services-saas-export | both |  |
+| `payment_services_order_data_production_submitted_hash` | payment-services-saas-export | both | [system-tables.md](system-tables.md) |
+| `payment_services_order_data_sandbox_submitted_hash` | payment-services-saas-export | both | [system-tables.md](system-tables.md) |
+| `payment_services_order_status_data_prod_submitted_hash` | payment-services-saas-export | both | [system-tables.md](system-tables.md) |
+| `payment_services_order_status_data_sandbox_submitted_hash` | payment-services-saas-export | both | [system-tables.md](system-tables.md) |
+| `payment_services_store_data_production_submitted_hash` | payment-services-saas-export | both | [system-tables.md](system-tables.md) |
+| `payment_services_store_data_sandbox_submitted_hash` | payment-services-saas-export | both | [system-tables.md](system-tables.md) |
 | `paypal_billing_agreement` | paypal | both | [payments-and-shipping.md](payments-and-shipping.md) |
 | `paypal_billing_agreement_order` | paypal | both | [payments-and-shipping.md](payments-and-shipping.md) |
 | `paypal_cert` | paypal | both | [payments-and-shipping.md](payments-and-shipping.md) |
@@ -454,9 +454,9 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `store` | store | both | [stores-and-config.md](stores-and-config.md) |
 | `store_group` | store | both | [stores-and-config.md](stores-and-config.md) |
 | `store_website` | store | both | [stores-and-config.md](stores-and-config.md) |
-| `stores_data_exporter` | store-data-exporter | both |  |
+| `stores_data_exporter` | store-data-exporter | both | [system-tables.md](system-tables.md) |
 | `support_backup` | support | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `support_backup_item` | support | Adobe Commerce |  |
+| `support_backup_item` | support | Adobe Commerce | [system-tables.md](system-tables.md) |
 | `support_report` | support | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `tax_calculation` | tax | both | [tax.md](tax.md) |
 | `tax_calculation_rate` | tax | both | [tax.md](tax.md) |
@@ -477,7 +477,7 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `vault_payment_token` | vault | both | [payments-and-shipping.md](payments-and-shipping.md) |
 | `vault_payment_token_order_payment_link` | vault | both | [payments-and-shipping.md](payments-and-shipping.md) |
 | `visual_merchandiser_rule` | visual-merchandiser | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `webhooks_log` | adobe-commerce-webhooks | Adobe Commerce |  |
+| `webhooks_log` | adobe-commerce-webhooks | Adobe Commerce | [system-tables.md](system-tables.md) |
 | `weee_tax` | weee | both | [tax.md](tax.md) |
 | `widget` | widget | both | [admin-and-content.md](admin-and-content.md) |
 | `widget_instance` | widget | both | [admin-and-content.md](admin-and-content.md) |
@@ -486,3 +486,16 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `wishlist` | wishlist | both | [customer-lists.md](customer-lists.md) |
 | `wishlist_item` | wishlist | both | [customer-lists.md](customer-lists.md) |
 | `wishlist_item_option` | wishlist | both | [customer-lists.md](customer-lists.md) |
+
+## Made by the framework, not by a schema file
+
+| Table | Module | Edition | Described in |
+|---|---|---|---|
+| `cache` | framework | Both | [system-tables.md](system-tables.md) |
+| `cache_tag` | framework | Both | [system-tables.md](system-tables.md) |
+| `customer_grid_flat` | framework | Both | [system-tables.md](system-tables.md) |
+| `design_config_grid_flat` | framework | Both | [system-tables.md](system-tables.md) |
+| `flag` | framework | Both | [system-tables.md](system-tables.md) |
+| `patch_list` | framework | Both | [system-tables.md](system-tables.md) |
+| `session` | framework | Both | [system-tables.md](system-tables.md) |
+| `setup_module` | framework | Both | [system-tables.md](system-tables.md) |

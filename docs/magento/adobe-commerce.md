@@ -66,9 +66,19 @@ In full: [gift-cards-and-credit.md](gift-cards-and-credit.md). The product type 
 `magento_rma_item_entity_*`), `magento_rma_status_history`, `magento_rma_shipping_label`.
 Whether a product can be returned: the attribute `is_returnable`.
 
+The return item's own attributes (reason, condition, resolution, and any the merchant adds) are EAV:
+`magento_rma_item_eav_attribute` with `_website`, `magento_rma_item_form_attribute` (which form shows which), and
+the values in `magento_rma_item_entity_int`, `_varchar`, `_text`, `_decimal`, `_datetime`. `magento_rma_grid` is the
+admin's list, a copy.
+
 ## Related product rules
 
 `magento_targetrule` and its index tables ([products.md](products.md), `TargetRules.js`).
+
+The index is a cache filled on demand, not by an indexer: `magento_targetrule_index` says for a product, store view,
+customer group and segment that its lists were worked out; `magento_targetrule_index_related`, `_upsell`,
+`_crosssell` point to a set (`product_set_id`), and `magento_targetrule_index_related_product`, `_upsell_product`,
+`_crosssell_product` hold the products of the set. Empty rows mean "not asked yet", not "none".
 
 ## Catalog permissions
 

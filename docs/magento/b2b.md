@@ -77,12 +77,35 @@ Per item: `negotiable_quote_item` (`original_price` and so on). The talk: `negot
 
 Do not treat every inactive quote as an abandoned cart on a B2B shop.
 
+Around a negotiable quote:
+
+| Table | What |
+|---|---|
+| `negotiable_quote_comment`, `negotiable_quote_comment_attachment` | The talk between buyer and seller, with files (`file_name`, `file_path`) |
+| `negotiable_quote_item_note` | A note on one line of the quote (`creator_type`: buyer or seller; `is_draft`) |
+| `negotiable_quote_history` | Each change, as a snapshot |
+| `negotiable_quote_grid` | The admin's list: a copy with the company's and the sales representative's names |
+| `negotiable_quote_company_config` | `is_quote_enabled` per company |
+| `negotiable_quote_purged_content` | What is kept of a quote after its company or customer was deleted |
+| `negotiable_quote_template`, `negotiable_quote_template_grid`, `negotiable_quote_template_reference_document_link`, `negotiable_template_generated_quote` | Quote templates (2.4.7 and later): an agreed quote to order from again and again, with `min_orders`, `max_orders`, `expiration_date`, linked documents, and the quotes made from it |
+| `company_quote_link` | The company of a quote |
+
 ## Purchase orders
 
 When a company needs approval, checkout makes a `purchase_order` instead of an order: `quote_id`, `status`
 (`pending`, `approval_required`, `approved`, `order_in_progress`, `order_placed`, `order_failed`, `rejected`,
 `canceled`, `approved_pending_payment`), `snapshot`, and `order_id` once it became a real order. Approval rules:
 `purchase_order_rule*`. Until then nothing is in `sales_order`, and no stock is reserved.
+
+Around a purchase order:
+
+| Table | What |
+|---|---|
+| `purchase_order_company_config` | `is_purchase_order_enabled` per company |
+| `purchase_order_rule_applies_to`, `purchase_order_rule_approver` | For an approval rule: the roles it is for, and who must approve (`role_id`, or `requires_admin_approval`, `requires_manager_approval`) |
+| `purchase_order_applied_rule`, `purchase_order_applied_rule_approver` | The rules that caught this purchase order, and each approver's answer (`status`, `customer_id`) |
+| `purchase_order_approved_by` | Who approved it |
+| `purchase_order_comment`, `purchase_order_log` | Comments, and the history (`activity_type`, `request_log`) |
 
 ## Payment and shipping methods of a company
 

@@ -21,7 +21,7 @@ several rows: one per scheduled change.
 
 | Column | Meaning |
 |---|---|
-| `entity_id` (or `page_id`, `block_id`, `rule_id`) | The thing itself. The same in all its versions. Comes from a sequence table (`sequence_product`, `sequence_catalog_category`, `sequence_cms_page`, `sequence_cms_block`, `sequence_catalogrule`, `sequence_salesrule`) |
+| `entity_id` (or `page_id`, `block_id`, `rule_id`) | The thing itself. The same in all its versions. Comes from a sequence table (`sequence_product`, `sequence_catalog_category`, `sequence_cms_page`, `sequence_cms_block`, `sequence_catalogrule`, `sequence_salesrule`; and `sequence_product_bundle_option`, `sequence_product_bundle_selection` for a bundle's parts) |
 | `row_id` | One version of it. The primary key. **Other tables point at this** |
 | `created_in` | The version from which this row is shown |
 | `updated_in` | The version from which it is not shown any more (2147483647: for ever) |
