@@ -2,7 +2,7 @@
 //   npm run cache:clean                     all of them
 //   npm run cache:clean cat_p_1 cms_b_1     those of product 1 and CMS block 1
 require('dotenv').config({ quiet: true });
-const { cacheFromEnv } = require('./MagentoCache');
+const { cacheFromEnv } = require('./MagentoRedisCache');
 
 async function main() {
   const cache = cacheFromEnv({ ...process.env, CACHE_ENABLED: '1' }, { enableOfflineQueue: true, commandTimeout: 10000 });

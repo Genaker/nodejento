@@ -64,7 +64,7 @@ const FEATURES = {
 
 class Magento {
   /**
-   * `cache`: Magento's own cache (cache/MagentoCache.js), for what Magento keeps there. `url`: Magento's
+   * `cache`: Magento's own cache (cache/MagentoRedisCache.js), for what Magento keeps there. `url`: Magento's
    * GraphQL, asked once whether the token of a customer is valid. `extensions` (extensions.js): what a shop's own
    * modules add to Magento. All optional.
    */

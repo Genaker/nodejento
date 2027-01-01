@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { Feature } = require('./Feature');
 const { NotAnswered } = require('./errors');
+const { timed } = require('../utils/timing');
 
 const CUSTOMER = 3;
 const REMEMBERED = 10000;
@@ -52,7 +53,7 @@ class Customers extends Feature {
     if (this.#known.size >= REMEMBERED) this.#known.clear();
     const entry = { until: expires, valid: undefined };
     this.#asking++;
-    entry.valid = this.#askMagento(token, store).then((valid) => {
+    entry.valid = timed('magento', () => this.#askMagento(token, store)).then((valid) => {
       if (!valid) entry.until = Math.min(expires, Date.now() + REFUSED_MS);
       return valid;
     }, () => {

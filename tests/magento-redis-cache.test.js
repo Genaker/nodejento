@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { fakeMagento } = require('./helpers');
-const { MagentoCache, cacheFromEnv, withCache } = require('../cache');
+const { MagentoRedisCache, cacheFromEnv, withCache } = require('../cache');
 const { createApp } = require('../graphql/app');
 
 // The few Redis commands used, on Maps; clean() is what Magento does for a tag: SINTER with its own two.
@@ -17,6 +17,8 @@ function fakeRedis(scope = 'MAGE') {
     hashes, sets,
     hget: async (key, field) => hashes.get(key)?.[field] ?? null,
     hmgetBuffer: async (key, ...fields) => fields.map((field) => (hashes.has(key) ? Buffer.from(Buffer.isBuffer(hashes.get(key)[field]) ? hashes.get(key)[field] : String(hashes.get(key)[field])) : null)),
+    // Magento's own record of its configuration is there as long as its set is.
+    exists: async (...keys) => keys.filter((key) => hashes.has(key) || (key === 'zc:k:69d_L_1' && !redis.gone)).length,
     sinter: async (first, ...others) => [...(sets.get(first) || [])].filter((id) => others.every((key) => sets.get(key)?.has(id))),
     unlink: async (...keys) => keys.filter((key) => hashes.delete(key) || sets.delete(key)).length,
     multi() {
@@ -32,7 +34,7 @@ function fakeRedis(scope = 'MAGE') {
 
 test("a record of Magento's own is read by its id", async () => {
   const redis = fakeRedis();
-  const cache = new MagentoCache(redis, { prefix: '69d_' });
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
   redis.hashes.set('zc:k:69d_TARGET_RULE_1_8_1_0_0', { d: '{"15":"0"}' });
   redis.hashes.set('zc:k:69d_BIG', { d: 'gz:xxxx' });
   assert.equal(await cache.magentoRecord('TARGET_RULE_1_8_1_0_0'), '{"15":"0"}');
@@ -42,7 +44,7 @@ test("a record of Magento's own is read by its id", async () => {
 
 test("a value is saved the way Magento saves its own, and goes when Magento cleans a tag", async () => {
   const redis = fakeRedis();
-  const cache = new MagentoCache(redis, { prefix: '69d_' });
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
   const key = cache.key('default', '{ a }');
   assert.match(key, /^zc:k:69d_NODEJENTO_[0-9A-F]{40}$/);
   assert.notEqual(cache.key('fr', '{ a }'), key);
@@ -59,7 +61,7 @@ test("a value is saved the way Magento saves its own, and goes when Magento clea
 
 test('clean() takes only its own records: by tag, or all', async () => {
   const redis = fakeRedis();
-  const cache = new MagentoCache(redis, { prefix: '69d_' });
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
   const [product, block] = [cache.key('product'), cache.key('block')];
   await cache.set(product, 1, ['cat_p', 'cat_p_1']);
   await cache.set(block, 1, ['cms_b', 'cms_b_1']);
@@ -74,8 +76,8 @@ test('clean() takes only its own records: by tag, or all', async () => {
 
 test('a big record is compressed, a small one is not; both kinds are always read', async () => {
   const redis = fakeRedis();
-  const cache = new MagentoCache(redis, { prefix: '69d_' });
-  const plain = new MagentoCache(redis, { prefix: '69d_', compression: false });
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
+  const plain = new MagentoRedisCache(redis, { prefix: '69d_', compression: false });
   const big = { text: 'Сумка для йоги, 24-WB01 '.repeat(2000) };
   const size = (key) => redis.hashes.get(key).d.length;
   await cache.set('zc:k:69d_BIG', big, ['cat_p']);
@@ -86,20 +88,16 @@ test('a big record is compressed, a small one is not; both kinds are always read
   for (const reader of [cache, plain]) for (const key of ['zc:k:69d_BIG', 'zc:k:69d_PLAIN']) assert.deepEqual((await reader.get(key)).value, big);
 });
 
-test('nothing is saved without tags, or where Magento does not keep its cache', async () => {
+test('nothing is saved without tags', async () => {
   const redis = fakeRedis();
-  const right = new MagentoCache(redis, { prefix: '69d_' });
-  assert.equal(await right.set(right.key('a'), 1, []), false);
-  const wrong = new MagentoCache(redis, { prefix: 'abc_' });
-  assert.equal(await wrong.set(wrong.key('a'), 1, ['cat_p']), false);
-  const wrongScope = new MagentoCache(redis, { prefix: '69d_', scopeTag: 'MAGE2' });
-  assert.equal(await wrongScope.set(wrongScope.key('a'), 1, ['cat_p']), false);
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
+  assert.equal(await cache.set(cache.key('a'), 1, []), false);
   assert.equal(redis.hashes.size, 0);
 });
 
 test('the scope tag of Magento can be another one', async () => {
   const redis = fakeRedis('MAGE2');
-  const cache = new MagentoCache(redis, { prefix: '69d_', scopeTag: 'MAGE2' });
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_', scopeTag: 'MAGE2' });
   const key = cache.key('a');
   assert.equal(await cache.set(key, 1, ['cat_p_1']), true);
   redis.clean('69d_CAT_P_1');
@@ -110,9 +108,79 @@ test('a Redis that is down is a miss', async () => {
   const down = async () => {
     throw new Error('connection refused');
   };
-  const cache = new MagentoCache({ hmgetBuffer: down, sinter: down }, { prefix: '' });
+  const cache = new MagentoRedisCache({ hmgetBuffer: down, sinter: down }, { prefix: '' });
   assert.equal(await cache.get('k'), undefined);
   assert.equal(await cache.set('k', 1, ['cat_p']), false);
+});
+
+test('a Magento that is quiet or was flushed is no error: the cache goes on', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const redis = fakeRedis();
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
+  const key = cache.key('a');
+  assert.equal(await cache.set(key, 1, ['cat_p_1']), true);
+  // cache:flush, and nobody asks Magento for a day.
+  redis.hashes.clear();
+  redis.sets.clear();
+  redis.gone = true;
+  t.mock.timers.tick(86400000);
+  assert.equal(await cache.get(key), undefined);
+  assert.equal(await cache.set(key, 2, ['cat_p_1']), true);
+  assert.equal((await cache.get(key)).value, 2);
+  redis.clean('69d_CAT_P_1');
+  assert.equal(await cache.get(key), undefined);
+  assert.equal(warnings.mock.callCount(), 0);
+});
+
+test('without records of Magento the cache works, and the log says so once an hour', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const cache = new MagentoRedisCache(fakeRedis(), { prefix: 'abc_' });
+  const key = cache.key('a');
+  const settled = () => new Promise(setImmediate);
+  for (let minute = 0; minute < 59; minute++) {
+    assert.equal(await cache.set(key, minute, ['cat_p']), true);
+    assert.equal((await cache.get(key)).value, minute);
+    await settled();
+    t.mock.timers.tick(60000);
+  }
+  assert.equal(warnings.mock.callCount(), 1);
+  assert.match(warnings.mock.calls[0].arguments[0], /no records of Magento in this Redis \(prefix "abc_"/);
+  t.mock.timers.tick(60000);
+  await cache.set(key, 1, ['cat_p']);
+  await settled();
+  assert.equal(warnings.mock.callCount(), 2);
+});
+
+test('a record that did not get all of its tags is removed', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const redis = fakeRedis();
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
+  const multi = redis.multi;
+  redis.multi = () => {
+    const chain = multi();
+    const { exec } = chain;
+    chain.exec = async () => (await exec(), [[null, 1], [new Error('WRONGTYPE')]]);
+    return chain;
+  };
+  const key = cache.key('a');
+  assert.equal(await cache.set(key, 1, ['cat_p']), false);
+  assert.equal(await cache.get(key), undefined);
+});
+
+test('a Redis that does not save is logged once an hour', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const redis = fakeRedis();
+  redis.multi = () => { throw new Error('OOM command not allowed'); };
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
+  for (let i = 0; i < 5; i++) assert.equal(await cache.set(cache.key('a'), 1, ['cat_p']), false);
+  assert.equal(warnings.mock.callCount(), 1);
+  assert.match(warnings.mock.calls[0].arguments[0], /OOM/);
+  t.mock.timers.tick(3600000);
+  await cache.set(cache.key('a'), 1, ['cat_p']);
+  assert.equal(warnings.mock.callCount(), 2);
 });
 
 test('it is off unless switched on, and needs its settings', () => {
@@ -125,7 +193,7 @@ test('the GraphQL server answers from it, except for a request that wants a new 
   let reads = 0;
   const db = { 'stores.get': async () => ({ store_id: 1 }), 'cms.pageByIdentifier': async () => ({ page_id: 7, title: `read ${++reads}` }) };
   const redis = fakeRedis();
-  const app = createApp(fakeMagento(db), { cache: new MagentoCache(redis, { prefix: '69d_' }) });
+  const app = createApp(fakeMagento(db), { cache: new MagentoRedisCache(redis, { prefix: '69d_' }) });
   const ask = async (headers = {}) => {
     const response = await app.inject({ method: 'POST', url: '/graphql', headers, payload: { query: '{ cmsPage(identifier: "home") { title } }' } });
     return [response.json().data.cmsPage.title, response.headers['x-nodejento-cache'], response.headers['x-magento-tags']];
@@ -145,7 +213,7 @@ test('withCache() wraps any function; without a cache it only calls it', async (
     cacheTags.cmsPage({ page_id: 7 });
     return { call: ++calls };
   };
-  const cache = new MagentoCache(fakeRedis(), { prefix: '69d_' });
+  const cache = new MagentoRedisCache(fakeRedis(), { prefix: '69d_' });
   const ask = (options = {}, on = cache) => withCache(on, { key: ['page', 7], ...options }, load);
   assert.deepEqual(await ask({}, null), { value: { call: 1 }, tags: ['cms_p', 'cms_p_7'] });
   assert.deepEqual(await ask({ keep: () => false }), { value: { call: 2 }, tags: [], state: 'MISS' });
@@ -167,7 +235,7 @@ test('many requests at once: one makes the answer, the others read it', async ()
     return calls;
   };
   const redis = fakeRedis();
-  const cache = new MagentoCache(redis, { prefix: '69d_' });
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_' });
   const ask = (key = 'a') => withCache(cache, { key: [key] }, load);
   const answers = await Promise.all(Array.from({ length: 50 }, () => ask()));
   assert.equal(calls, 1);
@@ -177,7 +245,7 @@ test('many requests at once: one makes the answer, the others read it', async ()
 });
 
 test('an answer that may not be kept, or an error, does not block the others', async () => {
-  const cache = new MagentoCache(fakeRedis(), { prefix: '69d_' });
+  const cache = new MagentoRedisCache(fakeRedis(), { prefix: '69d_' });
   let calls = 0;
   const untagged = () => withCache(cache, { key: ['u'] }, async () => ++calls);
   assert.equal((await Promise.all([untagged(), untagged(), untagged()])).length, 3);
@@ -196,7 +264,7 @@ test('past its time an answer is given once more while a new one is made; a clea
     return ++calls;
   };
   const redis = fakeRedis();
-  const cache = new MagentoCache(redis, { prefix: '69d_', ttl: 60 });
+  const cache = new MagentoRedisCache(redis, { prefix: '69d_', ttl: 60 });
   const ask = async () => {
     const { value, state } = await withCache(cache, { key: ['a'] }, load);
     await wait(10);

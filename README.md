@@ -209,6 +209,29 @@ to the answer. The names of the loaded extensions are part of the cache key.
 `GRANT SELECT ON magento.* TO 'nodejento'@'10.0.%'`. What a visitor sends reaches SQL only as escaped values;
 `tests/graphql-injection.test.js` tries attacks on every argument that takes text.
 
+**Where the time goes.** Every answer says it in the header `Server-Timing`; a browser shows it in the Timing tab of a
+request, and `curl -i` prints it. `SERVER_TIMING=0` switches it off.
+
+These add up to `total`:
+
+| Name | Milliseconds of |
+|---|---|
+| `work` | Node.js working on this request: writing queries, reading rows, making the answer |
+| `blocked` | Node.js working on other requests while this one is open. High: Node.js is the bottleneck, run more processes |
+| `wait-sql`, `wait-search`, `wait-redis`, `wait-magento` | Node.js idle: the request waits for the database, the search engine, the cache, Magento's check of a token |
+| `wait-shared` | the same, for settings that are already being loaded |
+
+And these look at the same time from another side, so they are not to be added:
+
+| Name | Milliseconds of |
+|---|---|
+| `sql`, `search` | from the start of the queries to their end, with their number. More than `wait-sql`: meanwhile Node.js was working |
+| `pool` | the part of `sql` spent waiting for a free database connection |
+| `cpu` | waiting for a CPU core because other programs on the server use it (Linux only, shown from 0.1 ms). High: the server is too busy |
+
+Node.js has one thread for all requests. `work` and `blocked` divide what it did equally among the open requests: exact for a
+request that is alone, an estimate otherwise.
+
 **Where to run it.** On the Magento server or next to it, in the same private network as the database, Redis and
 the search engine: an answer takes several queries, so every millisecond to the database counts several times
 (on a test shop the database was 0.26 ms away). The gateway may be farther away; it asks once per request.
@@ -269,12 +292,28 @@ CACHE_COMPRESSION=on                   # off: records from 16 KB are not compres
 `CACHE_ENABLED=0` switches it off (restart the server): each request is answered from the database. Only settings, such as
 the store's configuration and the list of filters, stay in the memory of the process for 5 seconds.
 
-The records have the format and the tags of Magento's cache, so when product 1 is saved Magento itself deletes what has
-`cat_p_1`, and nothing else; no request or module is needed. `npm run cache:clean` clears only these records, and
+**How an answer leaves the cache.** Magento does it, through its own tags:
+
+1. Redis knows no tags. Magento keeps a set for each tag with the ids of its records, such as `zc:ti:69d_CAT_P_8` for product 8.
+2. An answer is saved as a record of its own (`zc:k:69d_NODEJENTO_...`), and in the same transaction its id is added to
+   the sets of its tags. Magento's own records are not touched.
+3. When product 8 is saved, Magento reads the set of `cat_p_8` and deletes every record in it: its own and ours.
+4. The next request finds nothing and makes a new answer.
+
+**What the log says.** The cache never stops an answer. Once an hour in each process a line `[cache] Magento's Redis cache: ...`
+says when Redis does not answer or save, or when there are no records of Magento in it. The last one is a matter of settings
+(`CACHE_REDIS_URL`, `CACHE_ID_PREFIX`, `CACHE_SCOPE_TAG`): in another Redis nobody clears our answers, and they are only renewed
+after `CACHE_TTL`. After a `cache:flush` it passes by itself. Restart this server after an update of Magento, and check that its
+cache still has this format.
+
+So no request to this server and no module in Magento is needed. `cache/MagentoTagIndex.js` has all that is known of the
+tag sets; `cache/MagentoRedisCache.js` saves and reads the records; the rest of the code only calls `withCache()`.
+
+`npm run cache:clean` clears only these records, and
 `npm run cache:clean cat_p_1 cms_b_1` only those of product 1 and CMS block 1. Good to know:
 
 * It is the format of `Cm_Cache_Backend_Redis` (checked with Magento 2.4.8). Where Magento's own records are not found
-  under this prefix, nothing is saved.
+  under this prefix, the log says so.
 * Redis has no tags of its own: Magento keeps a set of keys for each tag and deletes what is in it. Its option `use_lua`
   works with these records too, on or off.
 * `cache:flush` and `cache:clean block_html` in Magento clear them too; `cache:clean full_page` does not.

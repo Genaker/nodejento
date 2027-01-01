@@ -4,6 +4,7 @@ const fastify = require('fastify');
 const { buildSchema, extendSchema, execute, parse, validate, GraphQLError } = require('graphql');
 const { NotAnswered } = require('../magento/errors');
 const { CacheTags, withCache } = require('../cache');
+const { Timing } = require('../utils/timing');
 
 const schema = buildSchema(fs.readFileSync(path.join(__dirname, 'schema.graphql'), 'utf8'));
 
@@ -16,9 +17,10 @@ function schemaWith(extensions = []) {
  * A Fastify app: a GraphQL endpoint (/graphql, GET and POST) in Magento's shape for the fields in
  * schema.graphql, and /health. An answer with errors carries no data, so the gateway asks Magento
  * for that request. `magento` is magento/index.js: the fields are answered by its features.
- * With `cache` (cache/MagentoCache.js) good answers are kept in Magento's Redis.
+ * With `cache` (cache/MagentoRedisCache.js) good answers are kept in Magento's Redis.
+ * With `timing` every answer says in Server-Timing where its time went (utils/timing.js).
  */
-function createApp(magento, { cache } = {}) {
+function createApp(magento, { cache, timing = false } = {}) {
   const graphql = createGraphql(magento);
   // The store as this visitor sees it (Customers.storeFor), or a NotAnswered.
   const visit = async (code, authorization) => {
@@ -27,6 +29,20 @@ function createApp(magento, { cache } = {}) {
     return magento.customers.storeFor(store, authorization);
   };
   const app = fastify();
+  if (timing) {
+    app.decorateRequest('timing', null);
+    app.addHook('onRequest', async (req) => {
+      req.timing = new Timing();
+    });
+    // After the body is read: its events would lose the request.
+    app.addHook('preHandler', (req, reply, done) => req.timing.run(done));
+    // The last step before sending: the answer is already text.
+    app.addHook('onSend', async (req, reply) => {
+      reply.header('Server-Timing', req.timing.header());
+    });
+    app.addHook('onResponse', async (req) => req.timing.close());
+    app.addHook('onRequestAbort', async (req) => req.timing.close());
+  }
   const failed = (message) => ({ errors: [{ message }] });
 
   app.route({

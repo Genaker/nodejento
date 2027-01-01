@@ -1,11 +1,13 @@
 // Everything about caching, apart from the business logic:
-//   CacheTags     which tags an answer has (made from its data)
-//   MagentoCache  keeps answers in Magento's Redis; Magento deletes them there by tag
-//   compress      makes big records small (Brotli)
-//   withCache     asks the cache first, then the business logic, and saves its answer
-//   clean.js      the command `npm run cache:clean`
+//   CacheTags          which tags an answer has (made from its data)
+//   MagentoRedisCache  keeps answers in Magento's Redis as records of their own
+//   MagentoTagIndex    puts them into Magento's tag sets, so that Magento deletes them there
+//   compress           makes big records small (Brotli)
+//   withCache          asks the cache first, then the business logic, and saves its answer
+//   clean.js           the command `npm run cache:clean`
 const { CacheTags } = require('./CacheTags');
-const { MagentoCache, cacheFromEnv } = require('./MagentoCache');
+const { MagentoRedisCache, cacheFromEnv } = require('./MagentoRedisCache');
+const { timed } = require('../utils/timing');
 
 // Part of the key. Change it with the shape of a record, so that a new release does not read old ones.
 const FORMAT = 2;
@@ -46,7 +48,7 @@ async function withCache(cache, { key, fresh = false, keep = () => true }, load)
     let kept = await cache.get(id);
     const other = running.get(cache)?.get(id);
     if (!kept && other) {
-      await other;
+      await timed('shared', () => other);
       // Read it again instead of taking it over: Magento may have cleared it in the meantime.
       kept = await cache.get(id);
     }
@@ -56,4 +58,4 @@ async function withCache(cache, { key, fresh = false, keep = () => true }, load)
   return { ...(await make(cache, id, answer())), state: 'MISS' };
 }
 
-module.exports = { CacheTags, MagentoCache, cacheFromEnv, withCache };
+module.exports = { CacheTags, MagentoRedisCache, cacheFromEnv, withCache };

@@ -4,6 +4,7 @@
 const { Feature, uid } = require('./Feature');
 const { categoryId } = require('./Categories');
 const { NotAnswered, filterValues } = require('./errors');
+const { timed } = require('../utils/timing');
 
 const VISIBLE_IN_CATALOG = [2, 4];
 const VISIBLE_IN_SEARCH = [3, 4];
@@ -34,14 +35,16 @@ function createClient(config, address = process.env.OPENSEARCH_URL) {
       headers.authorization = `Basic ${Buffer.from(`${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`).toString('base64')}`;
       url.username = url.password = '';
     }
-    let response;
-    try {
-      response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(3000) });
-    } catch (error) {
-      throw new NotAnswered(`search engine: ${error.message}`);
-    }
-    if (!response.ok) throw new NotAnswered(`search engine answered ${response.status}`);
-    return response.json();
+    return timed('search', async () => {
+      let response;
+      try {
+        response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(3000) });
+      } catch (error) {
+        throw new NotAnswered(`search engine: ${error.message}`);
+      }
+      if (!response.ok) throw new NotAnswered(`search engine answered ${response.status}`);
+      return response.json();
+    });
   };
 }
 
