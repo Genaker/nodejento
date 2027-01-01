@@ -36,9 +36,8 @@ test('transpond() does not crash on a product with tier prices', async (t) => {
 test('/nodejento caches by request URL and serves the cached response on the second call', async (t) => {
   if (!(await skipUnlessDbReachable(t))) return;
   const { app } = require('../app');
-  const server = http.createServer(app);
-  await new Promise((resolve) => server.listen(0, resolve));
-  const port = server.address().port;
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const port = app.server.address().port;
 
   const get = (p) =>
     new Promise((resolve, reject) => {
@@ -60,7 +59,7 @@ test('/nodejento caches by request URL and serves the cached response on the sec
     assert.equal(second.status, 200);
     assert.equal(first.body, second.body);
   } finally {
-    server.close();
+    await app.close();
   }
 });
 

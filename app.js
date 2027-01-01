@@ -1,12 +1,12 @@
 require('dotenv').config();
-const express = require('express');
+const fastify = require('fastify');
 const { QueryTypes } = require('sequelize');
 const { getSequelize, getModels } = require('./config/db');
 
 const sequelize = getSequelize();
 const models = getModels();
 
-const app = express();
+const app = fastify();
 const port = Number(process.env.PORT) || 3000;
 const debug = false;
 
@@ -51,15 +51,15 @@ const ready = (async () => {
   VisibleOnFront = visibleRows.map((v) => v.attribute_id);
 })();
 
-app.get('/nodejento', async (req, res) => {
+app.get('/nodejento', async (req, reply) => {
   await ready;
+  reply.type('application/json; charset=utf-8');
   const reqId = Date.now() % 1000;
   console.time('request-' + reqId);
 
   if (Object.prototype.hasOwnProperty.call(requestCache, req.url)) {
     console.timeEnd('request-' + reqId);
-    res.send(requestCache[req.url]);
-    return;
+    return requestCache[req.url];
   }
 
   console.time('ORM-' + reqId);
@@ -143,20 +143,17 @@ app.get('/nodejento', async (req, res) => {
   requestCache[req.url] = json;
 
   console.timeEnd('request-' + reqId);
-  res.send(json);
+  return json;
 });
 
-app.get('/', (req, res) => {
-  res.send('Hello World!');
-});
+app.get('/', async () => 'Hello World!');
 
 if (require.main === module) {
   sequelize
     .authenticate()
     .then(() => ready)
-    .then(() => {
-      app.listen(port, () => console.log(`Magento Express app listening at http://localhost:${port}`));
-    })
+    .then(() => app.listen({ port, host: process.env.HOST || '0.0.0.0' }))
+    .then(() => console.log(`Magento Fastify app listening at http://localhost:${port}`))
     .catch((err) => {
       console.error('Unable to connect to the database:', err.message);
       process.exit(1);

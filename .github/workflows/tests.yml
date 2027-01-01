@@ -32,8 +32,14 @@ jobs:
         env: { POSTGRES_USER: magento, POSTGRES_PASSWORD: magento, POSTGRES_DB: magento }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U magento" --health-interval 5s --health-retries 30
+      redis:
+        image: redis:7.4
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 30
     env:
       DB_NAME: magento_node
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,21 +54,34 @@ jobs:
           curl -fsSL --retry 3 $url/postgres.dump -o /tmp/postgres.dump
           mysql="docker exec -i ${{ job.services.mysql.id }} mysql -uroot -proot"
           postgres="docker exec -i ${{ job.services.postgres.id }}"
-          for name in magento_node magento_compare; do
+          for name in magento_node magento_compare magento_commerce; do
             $mysql -e "CREATE DATABASE $name COLLATE utf8mb4_general_ci; GRANT ALL ON $name.* TO magento"
             gunzip -c /tmp/mysql.sql.gz | $mysql $name
             $postgres createdb -U magento $name
             $postgres pg_restore -U magento --no-owner -d $name < /tmp/postgres.dump
+            # the catalog rule prices of today, as Magento's cron keeps them
+            DB_DRIVER=mysql DB_PORT=3306 DB_NAME=$name node tests/fixtures/rule-prices-today.js
+            DB_DRIVER=postgres DB_PORT=5432 DB_NAME=$name node tests/fixtures/rule-prices-today.js
           done
       # a test without its database is skipped, here that is a failure
       - name: Tests on MySQL
         run: |
           DB_DRIVER=mysql DB_PORT=3306 npm test | tee mysql.log
-          ! grep "not reachable" mysql.log
+          ! grep -E "not reachable|not the Luma demo store" mysql.log
       - name: Tests on Postgres
         run: |
           DB_DRIVER=postgres DB_PORT=5432 npm test | tee postgres.log
-          ! grep "not reachable" postgres.log
+          ! grep -E "not reachable|not the Luma demo store" postgres.log
+      # row_id instead of entity_id, with an old and a scheduled version of a product
+      - name: GraphQL server on the Adobe Commerce layout
+        env:
+          DB_DRIVER: mysql
+          DB_PORT: 3306
+          DB_NAME: magento_commerce
+        run: |
+          node tests/fixtures/to-commerce.js
+          node --test tests/graphql-db.test.js | tee commerce.log
+          ! grep "# SKIP" commerce.log
       - name: Both databases give and store the same
         env:
           COMPARE_WRITES: 1
@@ -71,3 +90,70 @@ jobs:
         run: |
           node --test tests/databases.test.js | tee compare.log
           ! grep "# SKIP" compare.log
+
+  # A real Magento on the demo store: NodeJento has to answer what Magento answers
+  magento:
+    name: The same answers as Magento 2.4.9
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot" --health-interval 5s --health-retries 30
+      search:
+        image: opensearchproject/opensearch:2.19.1
+        env: { discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m" }
+        ports: ["9200:9200"]
+        options: --health-cmd "curl -fs http://127.0.0.1:9200" --health-interval 5s --health-retries 40
+    env:
+      DB_DRIVER: mysql
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: magento_live
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 1
+      MAGENTO_VERSION: 2.4.9
+      MAGENTO_DIR: /tmp/magento
+      MAGENTO_GRAPHQL_URL: http://127.0.0.1:8080/graphql
+      NODEJENTO_GRAPHQL_URL: http://127.0.0.1:4100/graphql
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, iconv, intl, mbstring, pdo_mysql, simplexml, soap, sockets, sodium, xsl, zip
+          tools: composer:v2
+          coverage: none
+          ini-values: memory_limit=2G
+      - run: npm ci
+      - name: The demo store
+        run: |
+          curl -fsSL --retry 3 https://github.com/Genaker/postgento/releases/download/demo-store/mysql.sql.gz -o /tmp/mysql.sql.gz
+          mysql="docker exec -i ${{ job.services.mysql.id }} mysql -uroot -proot"
+          $mysql -e "CREATE DATABASE $DB_NAME COLLATE utf8mb4_general_ci; SET GLOBAL log_bin_trust_function_creators = 1"
+          gunzip -c /tmp/mysql.sql.gz | $mysql $DB_NAME
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: magento-${{ env.MAGENTO_VERSION }}
+      - name: Magento on it
+        run: bash tests/magento/install.sh
+      - name: Both servers
+        run: |
+          (cd $MAGENTO_DIR && PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8080 -t pub phpserver/router.php > /tmp/php.log 2>&1 &)
+          OPENSEARCH_URL=http://127.0.0.1:9200 GRAPHQL_PORT=4100 CACHE_ENABLED=0 nohup node graphql/server.js > /tmp/nodejento.log 2>&1 &
+          query='query=%7BstoreConfig%7Bstore_code%7D%7D'
+          for url in $MAGENTO_GRAPHQL_URL $NODEJENTO_GRAPHQL_URL; do
+            curl -sS --retry 30 --retry-all-errors --retry-delay 2 -m 120 "$url?$query" > /dev/null
+          done
+      # skipped here is a failure
+      - name: NodeJento answers as Magento does
+        run: |
+          MAX=80 node --test tests/graphql-magento.test.js | tee magento.log
+          ! grep "# SKIP" magento.log
+      - if: failure()
+        run: tail -50 /tmp/php.log /tmp/nodejento.log $MAGENTO_DIR/install.log $MAGENTO_DIR/var/log/*.log || true

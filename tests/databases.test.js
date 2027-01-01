@@ -10,6 +10,8 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { Op, QueryTypes } = require('sequelize');
 const { createSequelize } = require('../config/db');
+const { createGraphql } = require('../graphql/app');
+const { Magento } = require('../magento');
 const initModels = require('../Models/init-models');
 const { PRODUCT_VALUE_TABLES, CATEGORY_VALUE_TABLES } = require('../utils/eav');
 
@@ -217,6 +219,33 @@ function runImport(driver, file) {
   }).match(/\d+ created, \d+ updated/)[0];
 }
 
+test('the GraphQL server gives the same answers on both databases', { skip }, async () => {
+  const variants = 'configurable_options { uid label position values { uid label swatch_data { value } } } variants { attributes { uid label } product { sku stock_status price_range { minimum_price { final_price { value } } } } }';
+  const product = `__typename uid sku name url_key stock_status review_count rating_summary small_image { url label } media_gallery { url label position disabled } categories { uid breadcrumbs { category_url_path } } reviews { items { nickname text average_rating } } price_range { minimum_price { regular_price { value } final_price { value } } maximum_price { final_price { value } } } ... on ConfigurableProduct { ${variants} }`;
+  await assertSame(async ({ sequelize, models }) => {
+    const graphql = createGraphql(new Magento(sequelize, models));
+    const rows = (sql) => sequelize.query(sql, { type: QueryTypes.SELECT });
+    const answers = {};
+    for (const { request_path: url } of await rows('SELECT request_path FROM url_rewrite WHERE store_id = 1 ORDER BY request_path')) {
+      answers[`route ${url}`] = await graphql({ query: '{ route(url: ' + JSON.stringify(url) + ') { __typename type relative_url redirect_code } }' });
+    }
+    for (const { entity_id: id } of await rows('SELECT entity_id FROM catalog_category_entity WHERE level > 0 ORDER BY entity_id')) {
+      const uid = Buffer.from(String(id)).toString('base64');
+      answers[`category ${id}`] = await graphql({ query: `{ categoryList(filters: { category_uid: { eq: "${uid}" } }) { uid name url_path is_anchor display_mode children_count breadcrumbs { category_url_path } children { uid products { total_count } } } }` });
+    }
+    for (const { sku } of await rows("SELECT sku FROM catalog_product_entity WHERE type_id = 'configurable' OR sku LIKE '24-%' ORDER BY entity_id")) {
+      const answer = JSON.parse(JSON.stringify(await graphql({ query: 'query p($sku: String) { products(filter: { sku: { eq: $sku } }) { items { ' + product + ' } } }', variables: { sku } })));
+      // Newest first, and the two copies of the store have other dates.
+      answer.data?.products.items.forEach((item) => item.reviews.items.sort((a, b) => (a.nickname + a.text < b.nickname + b.text ? -1 : 1)));
+      answers[`product ${sku}`] = answer;
+    }
+    const { layeredNavigation, cms } = new Magento(sequelize, models);
+    const layers = await layeredNavigation.filterable(1);
+    answers.layers = [layers, (await layeredNavigation.options((await sequelize.query('SELECT option_id FROM eav_attribute_option', { type: QueryTypes.SELECT })).map((row) => row.option_id), 1, layers.map((layer) => layer.code))).map((option) => JSON.stringify(option)).sort(), await layeredNavigation.sortable(1), [...(await cms.blockStores([1, 2, 3]))]];
+    return answers;
+  }, 400);
+});
+
 const writeSkip = skip || (process.env.COMPARE_WRITES ? false : 'COMPARE_WRITES is not set (it writes to both databases)');
 
 test('models create, update, upsert and delete rows on both databases', { skip: writeSkip }, async () => {
@@ -267,4 +296,19 @@ test('the import writes the same products to both databases', { skip: writeSkip 
 
 test.after(async () => {
   await Promise.all(Object.values(databases).map(({ sequelize }) => sequelize.close()));
+});
+
+test('the public key of MySQL is taken from the network only when asked for', () => {
+  const { getDialectOptions } = require('../config/db');
+  const before = process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL;
+  try {
+    delete process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL;
+    assert.deepEqual(getDialectOptions('mysql'), {});
+    process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL = '1';
+    assert.deepEqual(getDialectOptions('mysql'), { allowPublicKeyRetrieval: true });
+    assert.deepEqual(getDialectOptions('postgres'), {});
+  } finally {
+    if (before === undefined) delete process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL;
+    else process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL = before;
+  }
 });
