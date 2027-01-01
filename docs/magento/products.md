@@ -35,6 +35,7 @@ WHERE sku IN (:skus)<now>
 ```
 
 `type_id`: `simple`, `virtual`, `downloadable`, `configurable`, `bundle`, `grouped`, and `giftcard` on Adobe Commerce.
+What each type changes in price, stock, cart and order: [product-types.md](product-types.md).
 Everything else about a product is an attribute ([eav.md](eav.md)), an index ([prices.md](prices.md),
 [inventory.md](inventory.md)) or one of the tables below.
 
@@ -159,6 +160,11 @@ The storefront does not link to the file itself but to a resized copy:
 `<media URL>catalog/product/cache/<md5 of the image's parameters>/m/b/mb01-blue-0.jpg`. The parameters (size, quality,
 background, watermark) come from the theme's `view.xml` and from settings; `MediaGallery.cacheUrl()` builds the one
 GraphQL uses.
+
+## Videos
+
+A gallery entry with `media_type` = `external-video` has a row in `catalog_product_entity_media_gallery_value_video`
+(`provider`, `url`, `title`, `description`, per store view); its `value` is the preview image.
 
 ## Custom options and downloads
 

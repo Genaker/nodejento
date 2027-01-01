@@ -63,6 +63,9 @@ with `catalog/productalert/allow_price` and `allow_stock`.
 A customer and a guest with the same email are matched by email when the account is created.
 Most shops send newsletters with an outside service and only sync this table.
 
+Magento's own sending: `newsletter_template`, `newsletter_queue` (a mailing, with its start time and status),
+`newsletter_queue_link` (who gets it and when it was sent), `newsletter_queue_store_link`, `newsletter_problem` (failures).
+
 ## Carts that remember
 
 `persistent_session` ("remember me"): a `key` in a cookie brings back the customer's cart after the session ended,

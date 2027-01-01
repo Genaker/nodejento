@@ -55,28 +55,9 @@ customer, not only on the group: it cannot be cached per group.
 (`magento_banner_customersegment`) and to rules (`magento_banner_catalogrule`, `magento_banner_salesrule`): shown
 only while the rule applies.
 
-## Gift cards
+## Gift cards, store credit, reward points
 
-The product type `giftcard`: amounts in `magento_giftcard_amount` (by `row_id` and website), attributes
-`giftcard_type` (0 virtual, 1 physical, 2 both), `allow_open_amount`, `open_amount_min`, `open_amount_max`.
-
-The cards themselves: `magento_giftcardaccount` (`code`, `balance`, `website_id`, `date_expires`, `status` 1 enabled,
-`state` 0 available, 1 used, 2 redeemed, 3 expired, `is_redeemable`), `magento_giftcardaccount_history`, and
-`magento_giftcardaccount_pool` (codes made ahead). A cart and an order keep the cards used as JSON in `gift_cards`,
-with `gift_cards_amount` and `base_gift_cards_amount`.
-
-## Store credit and reward points
-
-| Table | What it is |
-|---|---|
-| `magento_customerbalance` | Credit of a customer per website: `amount` in `base_currency_code` |
-| `magento_customerbalance_history` | Every change, with `balance_delta` |
-| `magento_reward` | Points of a customer per website: `points_balance` |
-| `magento_reward_history` | Every change: `points_delta`, `action`, `expired_at_static` |
-| `magento_reward_rate` | The exchange, per website and group: `direction` 1 points to money, 2 money to points |
-
-On carts, orders, invoices and credit memos: `customer_balance_amount`, `reward_points_balance`,
-`reward_currency_amount` and their `base_` twins.
+In full: [gift-cards-and-credit.md](gift-cards-and-credit.md). The product type `giftcard`: [product-types.md](product-types.md).
 
 ## Returns (RMA)
 
@@ -96,17 +77,48 @@ Whether a product can be returned: the attribute `is_returnable`.
 0 use the parent. The index `magento_catalogpermissions_index` (per category) and `_index_product` (per product and
 store) hold the result after inheritance. Defaults for what has no row: `catalog/magento_catalogpermissions/*`.
 
+## Private sales (catalog events)
+
+`magento_catalogevent_event`: a category is on sale between `date_start` and `date_end`. `status`: `upcoming`,
+`open`, `closed` (set by cron). `display_state`: a sum of 1 (a countdown on the category page) and 2 (on product pages).
+Outside the dates its products cannot be bought. `quote_item.event_id` and `sales_order_item.event_id` keep which
+event an item was bought in. Images per store view: `magento_catalogevent_event_image`.
+
+## Gift registry
+
+`magento_giftregistry_type` (wedding, baby: the form is XML in `meta_xml`, labels in `_type_info`, `_label`),
+`magento_giftregistry_entity` (a registry of a customer: `url_key` for the public link, `is_public`,
+`shipping_address` as JSON), `magento_giftregistry_person` (the registrants), `magento_giftregistry_item`
+(`product_id`, `qty`, `qty_fulfilled`) with `_item_option`, and `magento_giftregistry_data` (dates and place).
+An order item bought from a registry names it in its options, and `qty_fulfilled` goes up.
+
+## Gift wrapping
+
+`magento_giftwrapping` (`base_price`, `image`, `status`), its name per store view
+(`magento_giftwrapping_store_attributes.design`) and its websites. Carts and orders get `gw_*` columns: `gw_id` (the
+wrapping of the whole order, or of an item), `gw_price`, `gw_items_price`, `gw_add_card` and `gw_card_price` (a
+printed card), `gw_allow_gift_receipt`, each with tax and base twins. The attribute `gift_wrapping_available` says
+whether a product can be wrapped.
+
+## Invitations and reminders
+
+`magento_invitation` (a customer invites an email; `status` `new`, `sent`, `accepted`, `canceled`; `referral_id` the
+account that was made), with `_status_history` and `_track`. Reward points can depend on it.
+
+`magento_reminder_rule` (email customers who left a cart or a wish list: `conditions_serialized`, `condition_sql`,
+`salesrule_id` for a coupon to send), `_website`, `_template` per store view, `_coupon` and `_log` (what was sent).
+
 ## Also
 
 | Feature | Tables |
 |---|---|
-| Gift registry | `magento_giftregistry_entity`, `_item`, `_person`, `_type` |
 | Multiple wish lists | `wishlist.name`, `wishlist.visibility` |
-| Invitations | `magento_invitation` |
-| Email reminders | `magento_reminder_rule` |
-| CMS hierarchy | `magento_versionscms_hierarchy_node`, `_metadata` |
+| CMS hierarchy | `magento_versionscms_hierarchy_node`, `_metadata`, `_lock`; `magento_versionscms_increment` |
 | Visual Merchandiser | `visual_merchandiser_rule` |
-| Admin action log | `magento_logging_event`, `magento_logging_event_changes` |
+| Admin action log | `magento_logging_event`, `magento_logging_event_changes`; `magento_login_as_customer_log` |
 | Scheduled import and export | `magento_scheduled_operations` |
-| Sales archive | `magento_sales_order_grid_archive` and the same for invoices, shipments, credit memos |
+| Sales archive | `magento_sales_order_grid_archive`, `magento_sales_invoice_grid_archive`, `magento_sales_shipment_grid_archive`, `magento_sales_creditmemo_grid_archive` |
+| Coupon codes for search | `magento_salesrule_filter` |
+| Several coupons in one cart | `quote_coupons` (2.4.7 and later) |
 | Customer and address attributes | `customer_eav_attribute` rows added by the merchant, copied into `magento_customercustomattributes_sales_flat_*` |
+| Support tools | `support_backup`, `support_report` |

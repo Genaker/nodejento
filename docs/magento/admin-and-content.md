@@ -83,6 +83,14 @@ settings `design/theme/theme_id`, `design/header/*`, `design/footer/*`, which th
 configuration". A headless storefront ignores the theme, but image sizes and the image cache path come from it
 ([products.md](products.md)).
 
+## Import, export, and acting for a customer
+
+`import_history` (what was imported, by whom, with the file), `importexport_importdata` (the rows of a running import).
+`login_as_customer` (an admin signs in as a customer: a secret, the customer, the admin, when) and
+`login_as_customer_assistance_allowed` (customers who allowed it).
+`eav_form_type`, `_type_entity`, `_fieldset`, `_fieldset_label`, `_element`: form definitions left from Magento 1 (a few
+rows are installed). Which attribute is on which customer form is in `customer_form_attribute`, not here.
+
 ## Search terms
 
 `search_query`: what shoppers searched (`query_text`, `num_results`, `popularity`, `redirect`: a URL to go to instead

@@ -12,7 +12,8 @@ values win, and where Open Source and Adobe Commerce differ.
 | [editions.md](editions.md) | Open Source (CE), Adobe Commerce (EE) and B2B: what is different in the database |
 | [stores-and-config.md](stores-and-config.md) | Websites, stores, store views, and the settings of the admin |
 | [eav.md](eav.md) | Attributes (EAV): where a value is, and which one wins for a store view |
-| [products.md](products.md) | Products, their types, images and links |
+| [products.md](products.md) | Products, images and links |
+| [product-types.md](product-types.md) | Simple, virtual, downloadable, configurable, bundle, grouped, gift card: what each changes in price, stock, cart and order |
 | [prices.md](prices.md) | The price index, tier prices, catalog price rules, currencies |
 | [inventory.md](inventory.md) | Stock: the old tables and Multi Source Inventory |
 | [categories.md](categories.md) | Categories, the tree, and which products are in a category |
@@ -28,7 +29,8 @@ values win, and where Open Source and Adobe Commerce differ.
 | [payments-and-shipping.md](payments-and-shipping.md) | Payment transactions, saved cards, shipping rates, countries and regions |
 | [indexers-and-cron.md](indexers-and-cron.md) | Indexers, changelog tables, cron, queues: why an index is behind |
 | [admin-and-content.md](admin-and-content.md) | Admin users and rights, attribute sets, widgets, emails, translations, design, reports |
-| [adobe-commerce.md](adobe-commerce.md) | What only Adobe Commerce has: scheduled changes, segments, gift cards, store credit, rewards, returns, permissions |
+| [gift-cards-and-credit.md](gift-cards-and-credit.md) | Gift card accounts, store credit, reward points, company credit: balances, history, and what they do to an order |
+| [adobe-commerce.md](adobe-commerce.md) | What else only Adobe Commerce has: scheduled changes, segments, returns, permissions, private sales, gift registry, gift wrapping |
 | [b2b.md](b2b.md) | Companies, shared catalogs, company credit, negotiable quotes, purchase orders |
 | [tables.md](tables.md) | Every table of Magento, by module, with the file that describes it |
 

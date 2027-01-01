@@ -84,6 +84,15 @@ When a company needs approval, checkout makes a `purchase_order` instead of an o
 `canceled`, `approved_pending_payment`), `snapshot`, and `order_id` once it became a real order. Approval rules:
 `purchase_order_rule*`. Until then nothing is in `sales_order`, and no stock is reserved.
 
+## Payment and shipping methods of a company
+
+`company_payment`: `applicable_payment_method` (0 the B2B settings, 1 all enabled methods, 2 the ones listed),
+`available_payment_methods` (codes with commas), `use_config_settings`. `company_shipping` is the same with
+`applicable_shipping_method` and `available_shipping_methods`. So which methods a
+checkout offers can depend on the company, on top of the shop's settings.
+
+`company_relation` (`company_id`, `parent_id`: a parent company and its children).
+
 ## Orders of a company
 
 `company_order_entity` (`order_id`, `company_id`, `company_name`). The order itself is an ordinary order.

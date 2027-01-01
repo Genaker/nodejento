@@ -208,8 +208,8 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `magento_catalogpermissions` | catalog-permissions | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_catalogpermissions_index` | catalog-permissions | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_catalogpermissions_index_product` | catalog-permissions | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_customerbalance` | customer-balance | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_customerbalance_history` | customer-balance | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
+| `magento_customerbalance` | customer-balance | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
+| `magento_customerbalance_history` | customer-balance | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
 | `magento_customercustomattributes_sales_flat_order` | customer-custom-attributes | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_customercustomattributes_sales_flat_order_address` | customer-custom-attributes | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_customercustomattributes_sales_flat_quote` | customer-custom-attributes | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
@@ -218,10 +218,10 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `magento_customersegment_event` | customer-segment | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_customersegment_segment` | customer-segment | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_customersegment_website` | customer-segment | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_giftcard_amount` | gift-card | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_giftcardaccount` | gift-card-account | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_giftcardaccount_history` | gift-card-account | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_giftcardaccount_pool` | gift-card-account | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
+| `magento_giftcard_amount` | gift-card | Adobe Commerce | [product-types.md](product-types.md) |
+| `magento_giftcardaccount` | gift-card-account | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
+| `magento_giftcardaccount_history` | gift-card-account | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
+| `magento_giftcardaccount_pool` | gift-card-account | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
 | `magento_giftregistry_data` | gift-registry | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_giftregistry_entity` | gift-registry | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_giftregistry_item` | gift-registry | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
@@ -245,10 +245,10 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `magento_reminder_rule_log` | reminder | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_reminder_rule_website` | reminder | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_reminder_template` | reminder | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_reward` | reward | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_reward_history` | reward | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_reward_rate` | reward | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
-| `magento_reward_salesrule` | reward | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
+| `magento_reward` | reward | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
+| `magento_reward_history` | reward | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
+| `magento_reward_rate` | reward | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
+| `magento_reward_salesrule` | reward | Adobe Commerce | [gift-cards-and-credit.md](gift-cards-and-credit.md) |
 | `magento_rma` | rma | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_rma_grid` | rma | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `magento_rma_item_eav_attribute` | rma | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
@@ -455,9 +455,9 @@ Not in any schema file, because Magento makes them as it runs: `catalog_category
 | `store_group` | store | both | [stores-and-config.md](stores-and-config.md) |
 | `store_website` | store | both | [stores-and-config.md](stores-and-config.md) |
 | `stores_data_exporter` | store-data-exporter | both |  |
-| `support_backup` | support | Adobe Commerce |  |
+| `support_backup` | support | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `support_backup_item` | support | Adobe Commerce |  |
-| `support_report` | support | Adobe Commerce |  |
+| `support_report` | support | Adobe Commerce | [adobe-commerce.md](adobe-commerce.md) |
 | `tax_calculation` | tax | both | [tax.md](tax.md) |
 | `tax_calculation_rate` | tax | both | [tax.md](tax.md) |
 | `tax_calculation_rate_title` | tax | both | [tax.md](tax.md) |
