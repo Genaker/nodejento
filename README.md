@@ -287,7 +287,7 @@ function as well. The server can keep its answers in Magento's own Redis (off by
 CACHE_ENABLED=1
 CACHE_REDIS_URL=redis://redis:6379/0   # the database of Magento's default cache, not of the page cache
 CACHE_ID_PREFIX=69d_                   # cache > frontend > default > id_prefix in app/etc/env.php
-CACHE_FORMAT=zend                      # zend: Magento 2.4.8 and earlier; symfony: Magento 2.4.9 and later
+CACHE_FORMAT=auto                      # auto: the one Magento writes in this Redis; zend: Magento 2.4.8 and earlier; symfony: 2.4.9 and later
 CACHE_SCOPE_TAG=MAGE                   # only if app/etc/di.xml of this Magento has another one
 CACHE_TTL=3600                         # after it an answer is given once more while a new one is made
 CACHE_EXPIRE=86400                     # after it a record is deleted
@@ -345,7 +345,10 @@ only calls `withCache()`.
 `npm run cache:clean` clears only these records, and
 `npm run cache:clean cat_p_1 cms_b_1` only those of product 1 and CMS block 1. Good to know:
 
-* `CACHE_FORMAT=zend` is the format of `Cm_Cache_Backend_Redis` (checked with Magento 2.4.8), `symfony` the one of
+* `CACHE_FORMAT=auto` (the default) looks which format Magento writes in this Redis, by the set of its scope tag, so
+  the same setup works before and after an upgrade of Magento. Until Magento has written something it is `zend`, and it
+  is looked for again once a minute. `zend` or `symfony` fixes it.
+* `zend` is the format of `Cm_Cache_Backend_Redis` (checked with Magento 2.4.8), `symfony` the one of
   Magento 2.4.9. Where Magento's own records are not found under this prefix and format, the log says so.
 * Redis has no tags of its own: Magento keeps a set of keys for each tag and deletes what is in it. Its option `use_lua`
   works with these records too, on or off.

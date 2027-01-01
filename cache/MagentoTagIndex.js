@@ -26,6 +26,13 @@ class MagentoTagIndex {
     this.#scopeTag = scopeTag;
   }
 
+  /** Another format from now on (CACHE_FORMAT=auto has found Magento's). */
+  use(format) {
+    this.#format = format;
+    this.#found = false;
+    this.#checkedAt = -Infinity;
+  }
+
   /** The tags a record with `tags` gets, as Magento names them. Without the first two Magento would not clear it. */
   namesFor(tags) {
     return [...new Set([this.#scopeTag, TYPE, OWN, ...tags].map((tag) => tag.toUpperCase()))];

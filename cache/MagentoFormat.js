@@ -15,6 +15,7 @@ const LONGER = 3600;
 const STAMP = 12;
 
 class ZendFormat {
+  name = 'zend';
   #prefix;
 
   constructor(prefix) {
@@ -23,6 +24,11 @@ class ZendFormat {
 
   record(id) {
     return `zc:k:${this.#prefix}${id}`;
+  }
+
+  /** Is it a record name of this format? */
+  owns(record) {
+    return record.startsWith('zc:k:');
   }
 
   /** The record as the tag sets name it. */
@@ -59,6 +65,7 @@ class ZendFormat {
 }
 
 class SymfonyFormat {
+  name = 'symfony';
   #prefix;
 
   constructor(prefix) {
@@ -67,6 +74,10 @@ class SymfonyFormat {
 
   record(id) {
     return `${this.#prefix}:${id}`;
+  }
+
+  owns(record) {
+    return record.startsWith(`${this.#prefix}:`);
   }
 
   member(record) {
@@ -103,8 +114,15 @@ const FORMATS = { zend: ZendFormat, symfony: SymfonyFormat };
 
 /** The format by its name: `zend` or `symfony`. */
 function formatOf(name, prefix) {
-  if (!FORMATS[name]) throw new Error(`CACHE_FORMAT is "${name}": it is zend (Magento 2.4.8 and earlier) or symfony (2.4.9 and later)`);
+  if (!FORMATS[name]) throw new Error(`CACHE_FORMAT is "${name}": it is auto, zend (Magento 2.4.8 and earlier) or symfony (2.4.9 and later)`);
   return new FORMATS[name](prefix);
 }
 
-module.exports = { formatOf };
+/** The format Magento writes in this Redis, by the set of its scope tag. Undefined when neither set is there. */
+async function detectFormat(redis, prefix, scopeTag) {
+  const [zend, symfony] = await Promise.all(['zend', 'symfony'].map((name) => redis.exists(formatOf(name, prefix).tagSet(scopeTag.toUpperCase()))));
+  // The sets of the old format stay after an upgrade of Magento: the new one wins.
+  return symfony ? 'symfony' : zend ? 'zend' : undefined;
+}
+
+module.exports = { formatOf, detectFormat };
