@@ -40,6 +40,25 @@ SELECT ... FROM catalog_product_entity
 WHERE entity_id = :id AND created_in <= :version AND updated_in > :version
 ```
 
+### An example
+
+Product 41 costs 100. A change is scheduled: 80 from 26 December. It now has two rows with the same `entity_id`:
+
+| `entity_id` | `row_id` | `created_in` | `updated_in` | Its values say |
+|---|---|---|---|---|
+| 41 | 41 | 1 | 1798304058 | price 100 |
+| 41 | 49 | 1798304058 | 2147483647 | price 80 |
+
+- The version numbers are Unix times: 1798304058 is the start of the change, and the id of its row in
+  `staging_update`.
+- Every value of the product is copied under the new `row_id`, not only the price: row 49 has its own name,
+  description, images, options and links.
+- Before the start the first row is shown, from the start the second. No row is changed or deleted at that moment:
+  only the current version in `flag` moves.
+- A change with an end has a third row, a copy of the first that starts at the end. In `staging_update` the
+  change points at it (`rollback_id`), and that row has `is_rollback` = 1.
+- Everything outside still says 41: the URL, the price and stock indexes, the cart, the order.
+
 ### Which tables use `row_id`
 
 They have a column named `row_id` instead of `entity_id`:
