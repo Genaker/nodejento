@@ -82,6 +82,60 @@ and is the name of the store view an account was made in.
 The mistake this leads to: on a database where nothing was ever scheduled, `row_id` equals `entity_id` for every row, so
 a wrong join gives right answers until the first scheduled update.
 
+## How to handle it in code
+
+One code for both editions, in four steps. `ContentStaging.js` is this, as a class.
+
+1. **Ask the database once**, at start, and keep the answer: does `catalog_product_entity` have `row_id`? Do not
+   ask the edition's name and do not trust a setting: a database says what it is.
+2. **Have a name for the link column** instead of writing `entity_id`: `row_id` when staged, `entity_id` when not.
+   In this documentation it is written `<link>`.
+3. **Join in two hops on Adobe Commerce.** From an id the outside world knows (an `entity_id`: in a URL, an index,
+   a cart, an order) to its values:
+
+```sql
+-- Open Source
+SELECT v.value FROM catalog_product_entity_varchar v
+WHERE v.entity_id = :id AND v.attribute_id = :attribute_id AND v.store_id IN (0, :store_id)
+
+-- Adobe Commerce: first the row that is shown now, then its values
+SELECT v.value FROM catalog_product_entity e
+JOIN catalog_product_entity_varchar v ON v.row_id = e.row_id
+WHERE e.entity_id = :id AND e.created_in <= :version AND e.updated_in > :version
+  AND v.attribute_id = :attribute_id AND v.store_id IN (0, :store_id)
+```
+
+   And back: a `row_id` found in a link table (a configurable's parent, a bundle's parent) is turned into an
+   `entity_id` through `catalog_product_entity` before it is given out or compared with an index.
+4. **Filter by the version in every read of a staged table**, and read the version (`flag`) per request or every
+   few seconds, not once: cron changes it.
+
+What goes wrong, and how it looks:
+
+| Mistake | What is seen |
+|---|---|
+| Joining values by `entity_id = row_id` | Right on a fresh database, then another product's name or price after the first scheduled update |
+| No version filter | A product twice in a list, or a future price shown today |
+| Giving a `row_id` out as the product's id | Links, carts and the search index do not find it |
+| The version read once at start | A scheduled sale does not begin until a restart |
+
+### Writing
+
+A new product on Adobe Commerce is three steps, where Open Source has one insert:
+
+1. `INSERT INTO sequence_product () VALUES ()`: the new number is the `entity_id`. On Adobe Commerce `entity_id` is
+   not auto-increment, `row_id` is.
+2. Insert into `catalog_product_entity` with that `entity_id`, `created_in` = 1, `updated_in` = 2147483647. The
+   database gives the `row_id`.
+3. Insert the values, links and options with that `row_id`; websites, categories, stock and URLs with the `entity_id`.
+
+An update changes the row that is shown now. A scheduled change is different: a row in `staging_update`, a second
+row of the product with a new `row_id` and `created_in` at the start, copies of all its values under that `row_id`,
+and the old row's `updated_in` moved to the start. Leave that to Magento.
+
+The same goes for categories (`sequence_catalog_category`), CMS pages and blocks, and both kinds of price rule.
+Customers, orders and carts have no versions in any edition.
+
 ## What else Adobe Commerce adds
 
 | Feature | Tables | What it changes for a reader |
