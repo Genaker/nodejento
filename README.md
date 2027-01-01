@@ -107,6 +107,10 @@ console.log(Product);
 ## Magento/Adobe Commerce edition Node JS Support 
 If you have any issues and Enterprise (Adobe Commerce) Version support create a ticket or drop me email at: yegorshytikov@gmail.com
 
+## How Magento keeps its data
+
+[docs/magento](docs/magento/README.md): products, prices, stock, categories and the tree, URLs, search, customers, orders, reviews, options, promotions, tax and the rest, each with its tables, a diagram, the SQL that gives Magento's answers, and what is different on Adobe Commerce and B2B. With a list of every table.
+
 ## GraphQL server in Magento's shape
 
 `npm run graphql` starts a GraphQL endpoint (`/graphql`, port `GRAPHQL_PORT`, default 4100) that answers some of
