@@ -32,6 +32,7 @@
     "fastify": "^5.0.0",
     "graphql": "^16.16.0",
     "ioredis": "^5.11.1",
+    "lru-cache": "^11.6.9",
     "mysql2": "^3.27.0",
     "sequelize": "^6.37.8"
   },

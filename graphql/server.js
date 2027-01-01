@@ -3,12 +3,12 @@ require('dotenv').config();
 const { getSequelize, getLiteModels } = require('../config/db');
 const { createApp } = require('./app');
 const { Magento, EAV_MODELS } = require('../magento');
-const { cacheFromEnv } = require('../cache');
+const { caches } = require('../cache');
 const { loadExtensions } = require('../extensions');
 const { timeQueries } = require('../utils/timing');
 
 const sequelize = getSequelize();
-const cache = cacheFromEnv();
+const { cache } = caches();
 const timing = process.env.SERVER_TIMING !== '0';
 if (timing) timeQueries(sequelize);
 const port = Number(process.env.GRAPHQL_PORT || process.env.PORT) || 4100;

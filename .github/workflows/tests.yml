@@ -32,8 +32,13 @@ jobs:
         env: { POSTGRES_USER: magento, POSTGRES_PASSWORD: magento, POSTGRES_DB: magento }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U magento" --health-interval 5s --health-retries 30
+      redis:
+        image: redis:7.4
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 30
     env:
       DB_NAME: magento_node
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
       DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 1
     steps:
       - uses: actions/checkout@v4

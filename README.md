@@ -287,37 +287,66 @@ function as well. The server can keep its answers in Magento's own Redis (off by
 CACHE_ENABLED=1
 CACHE_REDIS_URL=redis://redis:6379/0   # the database of Magento's default cache, not of the page cache
 CACHE_ID_PREFIX=69d_                   # cache > frontend > default > id_prefix in app/etc/env.php
+CACHE_FORMAT=zend                      # zend: Magento 2.4.8 and earlier; symfony: Magento 2.4.9 and later
 CACHE_SCOPE_TAG=MAGE                   # only if app/etc/di.xml of this Magento has another one
 CACHE_TTL=3600                         # after it an answer is given once more while a new one is made
 CACHE_EXPIRE=86400                     # after it a record is deleted
 CACHE_COMPRESSION=on                   # off: records from 16 KB are not compressed with Brotli
+CACHE_PAGES=1                          # 0: the storefront (server.js) keeps no whole pages
+CACHE_CATALOG=redis                    # where the data of one product or category is kept: redis, process or none
+CACHE_MEMORY_SECONDS=60                # how long CACHE_CATALOG=process keeps it
 ```
+
+**What is kept.** Three things, each under Magento's tags:
+
+| What | Where it is used | Switch |
+|---|---|---|
+| A whole GraphQL answer | `graphql/server.js` | `CACHE_ENABLED` |
+| A whole page of the storefront (`/`, `/category/:id`, `/product/:id`) | `server.js` | `CACHE_PAGES` |
+| The attributes of one product or category (`cat_p_12`, `cat_c_5`) | `utils/eav.js`: `flattenProducts()`, `flattenCategories()` | `CACHE_CATALOG` |
+
+A whole answer saves the most: nothing is asked from the database. But a page is made anew for every new address, filter
+and page number, and then the data of one product helps: only the products that are not kept are read. On a shop where
+products change all the time, switch the whole pages off and keep the data.
+
+`CACHE_CATALOG` is `redis` with `CACHE_ENABLED=1` and `none` without. `process` keeps the data in the memory of each
+Node.js process (`lru-cache`): no Redis is needed, but Magento cannot clear it, so it stays for `CACHE_MEMORY_SECONDS` only.
+
+**Prices are never kept as data.** An attribute with `price` or `cost` in its code, `special_*` and `msrp*` is read
+from the database for every answer that is made. A price is inside a kept whole answer only, which Magento clears
+when the product is saved.
+
+A request with `Authorization` is never answered from a kept page of the storefront. A piece of a page asked by HTMX
+(the header `HX-Request`) has the address of the page, so it is kept under a key of its own.
 
 `CACHE_ENABLED=0` switches it off (restart the server): each request is answered from the database. Only settings, such as
 the store's configuration and the list of filters, stay in the memory of the process for 5 seconds.
 
 **How an answer leaves the cache.** Magento does it, through its own tags:
 
-1. Redis knows no tags. Magento keeps a set for each tag with the ids of its records, such as `zc:ti:69d_CAT_P_8` for product 8.
-2. An answer is saved as a record of its own (`zc:k:69d_NODEJENTO_...`), and in the same transaction its id is added to
-   the sets of its tags. Magento's own records are not touched.
+1. Redis knows no tags. Magento keeps a set for each tag with the ids of its records, such as `zc:ti:69d_CAT_P_8` for product 8
+   (`cache:tags:69d_CAT_P_8` in the symfony format).
+2. An answer is saved as a record of its own (`zc:k:69d_NODEJENTO_...`, or `69d_:NODEJENTO_...`), and in the same
+   transaction its id is added to the sets of its tags. Magento's own records are not touched.
 3. When product 8 is saved, Magento reads the set of `cat_p_8` and deletes every record in it: its own and ours.
 4. The next request finds nothing and makes a new answer.
 
 **What the log says.** The cache never stops an answer. Once an hour in each process a line `[cache] Magento's Redis cache: ...`
 says when Redis does not answer or save, or when there are no records of Magento in it. The last one is a matter of settings
-(`CACHE_REDIS_URL`, `CACHE_ID_PREFIX`, `CACHE_SCOPE_TAG`): in another Redis nobody clears our answers, and they are only renewed
+(`CACHE_REDIS_URL`, `CACHE_ID_PREFIX`, `CACHE_FORMAT`, `CACHE_SCOPE_TAG`): in another Redis nobody clears our answers, and they are only renewed
 after `CACHE_TTL`. After a `cache:flush` it passes by itself. Restart this server after an update of Magento, and check that its
 cache still has this format.
 
 So no request to this server and no module in Magento is needed. `cache/MagentoTagIndex.js` has all that is known of the
-tag sets; `cache/MagentoRedisCache.js` saves and reads the records; the rest of the code only calls `withCache()`.
+tag sets; `cache/MagentoFormat.js` knows how Magento's two formats name records and sets; `cache/MagentoRedisCache.js`
+saves and reads the records; `cache/CatalogCache.js` keeps the data of one product or category; the rest of the code
+only calls `withCache()`.
 
 `npm run cache:clean` clears only these records, and
 `npm run cache:clean cat_p_1 cms_b_1` only those of product 1 and CMS block 1. Good to know:
 
-* It is the format of `Cm_Cache_Backend_Redis` (checked with Magento 2.4.8). Where Magento's own records are not found
-  under this prefix, the log says so.
+* `CACHE_FORMAT=zend` is the format of `Cm_Cache_Backend_Redis` (checked with Magento 2.4.8), `symfony` the one of
+  Magento 2.4.9. Where Magento's own records are not found under this prefix and format, the log says so.
 * Redis has no tags of its own: Magento keeps a set of keys for each tag and deletes what is in it. Its option `use_lua`
   works with these records too, on or off.
 * `cache:flush` and `cache:clean block_html` in Magento clear them too; `cache:clean full_page` does not.
@@ -906,6 +935,9 @@ read path the ORM layer is meant for: `/` (category list), `/category/:id`
 ```
 node server.js
 ```
+
+With `CACHE_ENABLED=1` its pages are kept in Magento's Redis and cleared by Magento, see "What is kept" above.
+The response says `X-NodeJento-Cache: HIT`, `STALE` or `MISS` and has `X-Magento-Tags`.
 
 `utils/eav.js` provides the batched attribute-flattening helper
 (`flattenProducts`/`flattenCategories`) used by every route: one query per

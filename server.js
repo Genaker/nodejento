@@ -5,13 +5,32 @@ const fastify = require('fastify');
 const { Op } = require('sequelize');
 const { getSequelize, getModels } = require('./config/db');
 const { flattenProducts, flattenProduct, flattenCategories } = require('./utils/eav');
+const { caches, withCache } = require('./cache');
 
 const app = fastify();
 
 // EJS pages from views/.
-async function render(reply, view, data) {
-  const html = await ejs.renderFile(path.join(__dirname, 'views', `${view}.ejs`), data);
-  return reply.type('text/html; charset=utf-8').send(html);
+async function render(view, data) {
+  return { status: 200, html: await ejs.renderFile(path.join(__dirname, 'views', `${view}.ejs`), data) };
+}
+
+const notFound = (text) => ({ status: 404, html: text });
+
+// A whole page is kept in Magento's Redis under the tags of what it shows, and Magento clears it when one of
+// those is saved (CACHE_ENABLED=1; CACHE_PAGES=0 keeps no pages). `make(cacheTags)` gives { status, html }.
+async function page(req, reply, make) {
+  // A page made for somebody is for nobody else.
+  const cache = req.headers.authorization ? undefined : caches().pages;
+  // A piece of a page for HTMX has the address of the page: it gets a key of its own.
+  const kind = req.headers['hx-request'] ? 'piece' : 'page';
+  const { value, tags, state } = await withCache(cache, {
+    key: ['storefront', kind, req.headers.host || '', req.url],
+    fresh: /no-cache/.test(req.headers['cache-control']),
+    keep: (made) => made.status === 200,
+  }, make);
+  if (tags.length) reply.header('X-Magento-Tags', tags.join(','));
+  if (state) reply.header('X-NodeJento-Cache', state);
+  return reply.code(value.status).type('text/html; charset=utf-8').send(value.html);
 }
 
 const PAGE_SIZE = 12;
@@ -26,7 +45,7 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-app.get('/', async (req, reply) => {
+app.get('/', (req, reply) => page(req, reply, async (cacheTags) => {
   const models = getModels();
   const categories = await models.CatalogCategoryEntity.findAll({
     where: { level: 2 },
@@ -39,16 +58,20 @@ app.get('/', async (req, reply) => {
   const catRows = categoryIds.map((id) => ({ entity_id: id, name: names[id] && names[id].name }));
 
   const productCount = await models.CatalogProductEntity.count();
-  return render(reply, 'home', { categories: catRows, productCount });
-});
+  cacheTags.add('cat_c', categoryIds);
+  return render('home', { categories: catRows, productCount });
+}));
 
-app.get('/category/:id', async (req, reply) => {
+app.get('/category/:id', (req, reply) => page(req, reply, async (cacheTags) => {
   const models = getModels();
   const categoryId = Number(req.params.id);
   const page = Math.max(1, Number(req.query.page) || 1);
 
   const category = await models.CatalogCategoryEntity.findByPk(categoryId, { raw: true });
-  if (!category) return reply.code(404).send('Category not found');
+  if (!category) return notFound('Category not found');
+  // cat_c_p: Magento clears it when a product joins or leaves the category.
+  cacheTags.add('cat_c', [categoryId]);
+  cacheTags.add('cat_c_p', [categoryId]);
 
   // Real DB-level LIMIT/OFFSET, not fetch-all-then-slice-in-memory -- the
   // in-memory-pagination antipattern found (and fixed) in laragento's
@@ -66,6 +89,7 @@ app.get('/category/:id', async (req, reply) => {
     raw: true,
   });
   const pageIds = links.map((l) => l.product_id);
+  cacheTags.add('cat_p', pageIds);
 
   const products = await models.CatalogProductEntity.findAll({
     where: { entity_id: { [Op.in]: pageIds } },
@@ -82,19 +106,20 @@ app.get('/category/:id', async (req, reply) => {
     .map((id) => ({ ...byId[id], attrs: attrs[id] || {} }));
 
   const catNames = await flattenCategories(models, [categoryId], ['name']);
-  return render(reply, 'category', {
+  return render('category', {
     category: { entity_id: categoryId, name: catNames[categoryId] && catNames[categoryId].name },
     products: ordered,
     page,
     totalPages,
   });
-});
+}));
 
-app.get('/product/:id', async (req, reply) => {
+app.get('/product/:id', (req, reply) => page(req, reply, async (cacheTags) => {
   const models = getModels();
   const entityId = Number(req.params.id);
   const product = await models.CatalogProductEntity.findByPk(entityId, { raw: true });
-  if (!product) return reply.code(404).send('Product not found');
+  if (!product) return notFound('Product not found');
+  cacheTags.add('cat_p', [entityId]);
 
   const attrs = await flattenProduct(models, entityId, [...PRODUCT_CODES, 'description']);
   const descriptionHtml = escapeHtml(attrs.description || '').replace(/\n/g, '<br>\n');
@@ -114,12 +139,12 @@ app.get('/product/:id', async (req, reply) => {
     }
   }
 
-  return render(reply, 'product', {
+  return render('product', {
     product: { entity_id: entityId, sku: product.sku, attrs },
     descriptionHtml,
     breadcrumbs,
   });
-});
+}));
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
